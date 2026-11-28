@@ -112,6 +112,27 @@ class SignalLeakProofTest(unittest.TestCase):
         self.assertEqual(sig.data_quality.gap_days, 8)  # days[20]→days[28] 相邻缺口 = 8 个自然日
         self.assertIn("缺口", sig.data_quality.banner)
 
+    def test_gap_session_aware_holiday_not_a_hole(self):
+        """2026-11-28 缺口纪律修正: 法定休市(国庆)不是数据洞——按漏掉的交易日计。
+
+        场景一: 挖掉 8 个交易日(日历说它们本应交易) → 缺口=8,横幅在。
+        场景二: 挖掉 8 个日历天但日历说是法定休市 → 缺口=0,无横幅。
+        (国庆 9-30→10-08 实际形态,10 月起所有信号被误降级的根因)"""
+        from datetime import date, timedelta
+        days = [date(2026, 8, 1) + timedelta(days=i) for i in range(80)]  # 连续序列当"日历密度"
+        hole = [d for i, d in enumerate(days) if not (40 <= i < 48)]      # 挖掉 8 天
+        rows = [(d, 100.0 + (i % 5) * 0.5) for i, d in enumerate(hole)]
+        # 场景一: 挖掉的是交易日 → 真洞
+        sessions_all = set(days)
+        sig = S.generate_signal(rows, days[-1] + timedelta(days=1), session_days=sessions_all)
+        self.assertEqual(sig.data_quality.gap_days, 8)
+        self.assertIn("缺口", sig.data_quality.banner)
+        # 场景二: 挖掉的是法定休市 → 合法,不是洞
+        sessions_holiday = set(days) - set(days[40:48])
+        sig2 = S.generate_signal(rows, days[-1] + timedelta(days=1), session_days=sessions_holiday)
+        self.assertEqual(sig2.data_quality.gap_days, 0)
+        self.assertEqual(sig2.data_quality.banner, "")
+
     def test_insufficient_history_rejected(self):
         rows = self.rows[:10]
         with self.assertRaises(ValueError):

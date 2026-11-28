@@ -232,12 +232,15 @@ def main(argv: list[str] | None = None) -> int:
             if args.cmd == "signal":
                 rows = load_index_closes(lake, args.index)
                 day = date.fromisoformat(args.date) if args.date else date.today()
+                session_days_set = None
+                # 交易日历总是加载(2026-11-28): 缺口纪律按漏掉的交易日计——
+                # 法定休市(如国庆)不再被误判为数据洞;非会话日守卫同源
+                session_days_set = astock_cal.load_calendar_cache(
+                    resolve_path(cfg, "collect.calendar_cache"))
+                if session_days_set is None:
+                    session_days_set = astock_cal.read_cnequity_calendar(lake)
                 if getattr(args, "require_session", False):
-                    session_days = astock_cal.load_calendar_cache(
-                        resolve_path(cfg, "collect.calendar_cache"))
-                    if session_days is None:
-                        session_days = astock_cal.read_cnequity_calendar(lake)
-                    if not astock_cal.is_session_day(day, session_days):
+                    if not astock_cal.is_session_day(day, session_days_set):
                         import json as _json
                         print(_json.dumps({"skipped": True, "date": day.isoformat(),
                                            "reason": "非交易日(守卫拒绝,不落 forecast_log)"},
@@ -245,7 +248,8 @@ def main(argv: list[str] | None = None) -> int:
                         return 0
                 breadth_map, greed_map = _build_signal_maps(cfg)
                 sig = generate_signal(rows, day, breadth_map=breadth_map,
-                                      sentiment_map=greed_map)
+                                      sentiment_map=greed_map,
+                                      session_days=set(session_days_set or ()))
                 n = F.record_signal(conn, sig)
                 import json as _json
                 print(_json.dumps(sig.as_dict(), ensure_ascii=False, indent=2))
@@ -310,7 +314,7 @@ def main(argv: list[str] | None = None) -> int:
                 print(f"落盘 {out}")
                 return 0
             if args.cmd == "candidates":
-                import json as _json
+                import json as _json
                 from pathlib import Path as _Path
                 from .candidates import daily_candidates
                 lake = resolve_path(cfg, "paths.cnequity_lake")

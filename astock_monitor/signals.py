@@ -168,17 +168,38 @@ def max_gap_days(dates: list[date]) -> int:
     return max((b - a).days for a, b in zip(dates, dates[1:]))
 
 
+def max_gap_session_days(dates: list[date], session_days: set[date]) -> int:
+    """最大相邻缺口,按**漏掉的交易日数**计(2026-11-28 缺口纪律修正)。
+
+    旧口径按日历日数——国庆长假(9-30→10-08, 8 日历天, 0 个交易日)被误判为
+    数据洞,10 月起所有信号都带假降级横幅。真缺口=两观测点之间**本应交易却没有
+    数据的日子数**(用交易日历判定);法定休市=合法,不再是缺口。
+    session_days 缺省(None)时退回旧日历口径(保守不改善)。
+    """
+    if len(dates) < 2:
+        return 0
+    if not session_days:
+        return max((b - a).days for a, b in zip(dates, dates[1:]))
+    worst = 0
+    for a, b in zip(dates, dates[1:]):
+        missing = sum(1 for d in session_days if a < d < b)
+        worst = max(worst, missing)
+    return worst
+
+
 # ---------------------------------------------------------------- 主入口
 
 def generate_signal(index_rows: list[tuple[date, float]], signal_date: date,
                     breadth_map: dict[date, float] | None = None,
-                    sentiment_map: dict[date, float] | None = None) -> Signal:
+                    sentiment_map: dict[date, float] | None = None,
+                    session_days: set[date] | None = None) -> Signal:
     """生成 signal_date 的指数信号(信号 v3:三分项全腿)。
 
     防泄漏:**只用 trade_date < signal_date 的收盘/宽度/情绪**(决策只用截至昨日)。
     breadth_map = {date: 上涨家数占比};sentiment_map = {date: 贪婪度 0-100}
     (两融余额分位,贪婪=高分=危险,csqaq 反向锚点)。任一缺失 → 该分 None,
     权重再归一并标注(质量标注给决策者,不静默造分)。
+    session_days: 交易日历集合——传入则缺口按漏掉的交易日计(法定休市不再误报)。
     """
     hist = [(d, c) for d, c in index_rows if d < signal_date]
     dates = [d for d, _ in hist]
@@ -199,7 +220,7 @@ def generate_signal(index_rows: list[tuple[date, float]], signal_date: date,
     ms = momentum_score(breadth, streak_up)
     ss = sentiment_score(greed)
     comp, meta = composite_score({"trend": ts, "momentum": ms, "sentiment": ss})
-    q = DataQuality(gap_days=max_gap_days(dates[-60:]))
+    q = DataQuality(gap_days=max_gap_session_days(dates[-60:], session_days or set()))
     q.breadth = "ok" if breadth is not None else "missing"
     q.sentiment = "ok" if ss is not None else "missing"
     if q.gap_days >= 5:
