@@ -32,6 +32,10 @@ if errorlevel 1 (
 rem index gap backfill via capability router (EM down -^> sina fallback)
 call :py scripts\backfill_index_gap.py >> "%LOG%" 2>&1
 if errorlevel 1 echo [%DATE% %TIME%] WARN index-gap backfill failed, signal will degrade >> "%LOG%"
+rem 2026-11-28: breadth history daily incremental (hs800 pinned universe) --
+rem root-cause fix for the 11-12~11-26 silent breadth gap (gap discipline banner)
+call :py scripts\rebuild_breadth_history.py >> "%LOG%" 2>&1
+if errorlevel 1 echo [%DATE% %TIME%] WARN breadth rebuild failed, momentum leg degrades >> "%LOG%"
 call :step collect-sentiment >> "%LOG%" 2>&1
 if errorlevel 1 (
   set COLLECT_FAIL=1

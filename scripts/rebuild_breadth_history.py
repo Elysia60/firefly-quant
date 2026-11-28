@@ -40,6 +40,14 @@ def main() -> int:
     bars = pd.concat((pd.read_parquet(f, columns=cols) for f in files), ignore_index=True)
     bars["trade_date"] = pd.to_datetime(bars["trade_date"])
     bars = bars[bars["trade_date"] >= SINCE]
+    # 口径锁定(2026-11-28): 湖已是全市场(5838 只),但宽度史分母定义=800 成分口径
+    # (METHODS L6/原文件口径)——必须过滤 hs800,否则重叠段口径漂移,保护机制会正确中止。
+    codes_file = REPO_ROOT / "data" / "state" / "hs800_codes.txt"
+    if codes_file.exists():
+        codes = {l.strip() for l in codes_file.read_text(encoding="utf-8").splitlines() if l.strip()}
+        suffixed = {c + (".SH" if c.startswith("6") else ".SZ" if c[0] in "03" else ".BJ")
+                    for c in codes}
+        bars = bars[bars["symbol"].isin(suffixed)]
     print(f"daily_bars: {len(bars)} 行, {bars['symbol'].nunique()} 只, "
           f"{bars['trade_date'].min().date()} -> {bars['trade_date'].max().date()}")
 
@@ -54,7 +62,15 @@ def main() -> int:
     # 容差 1e-3:湖内个别 (symbol,date) close 经 PIT 回补修订,与旧文件的一次性
     # 计算存在 ≤6e-4 的 up_ratio 漂移(momentum 影响 ≈0.04 分,无实质影响);
     # 现行湖为正本(METHODS §1)。超容差=真口径漂移,中止。
-    if OUT.exists():
+    # --migrate(2026-11-28 唯一一次): 全市场湖落地后,旧文件分母=905 符号湖样本
+    # (hs800+105 杂系)已不存在——归档旧口径后按 hs800 精确 800 重写,偏差留档为证据。
+    migrate = "--migrate" in sys.argv
+    if migrate and OUT.exists():
+        import shutil
+        bak = OUT.with_name("part.parquet.bak-20261128-universe-migration")
+        shutil.copy2(OUT, bak)
+        print(f"--migrate: 旧口径已归档 {bak}")
+    elif OUT.exists():
         old = pd.read_parquet(OUT)
         old["date"] = pd.to_datetime(old["date"]).dt.date
         daily["date"] = pd.to_datetime(daily["date"]).dt.date
