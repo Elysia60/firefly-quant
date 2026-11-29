@@ -1,0 +1,34 @@
+{
+ "pbo": 0.0795,
+ "band": "稳健",
+ "n_combos": 12870,
+ "n_overfit": 1023,
+ "n_blocks": 16,
+ "n_strategies": 6,
+ "T": 1632,
+ "logit_mean": 40.672,
+ "method": "CSCV (Bailey-Borwein-Lopez de Prado-Zhu 2017), 精确枚举无采样",
+ "columns": [
+  "ensemble_mean5",
+  "seed_7",
+  "seed_42",
+  "seed_2024",
+  "seed_2025",
+  "seed_2026"
+ ],
+ "T_trimmed": {
+  "from": 1641,
+  "to": 1632
+ },
+ "protocol": "协议同 [P5]: 逐年重训(年份从第4年起), 92/8 训验切分, early_stopping=30, 400 rounds",
+ "criteria": "<=0.2 家族选择有效 / 0.2-0.5 中度 / >0.5 种子选择无效([S7]集成警示)",
+ "note": "[S22] 第四枪;判据列=日 Rank IC(生产判卷口径),与前 3 枪的 T+20 收益口径不同——横向比较需注明口径差异",
+ "mean_ic_by_column": {
+  "ensemble_mean5": 0.01707,
+  "seed_7": 0.0181,
+  "seed_42": 0.01636,
+  "seed_2024": 0.02021,
+  "seed_2025": 0.01567,
+  "seed_2026": 0.01317
+ }
+}
