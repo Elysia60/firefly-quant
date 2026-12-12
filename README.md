@@ -1,5 +1,8 @@
 # 🔥 萤火 Firefly(firefly-quant)
 
+> Maintainer / 作者：**Elysia60**（[@Elysia60](https://github.com/Elysia60)）
+
+
 > **A-share quant research system that grades its own conclusions.**
 > 一套会给自己判卷的 A 股量化研究系统:2902 个信号日 / 结论注册表(含反方陈述+负面入册) / 跨市场共振 / 全链路 126 秒。
 
