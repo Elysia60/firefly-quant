@@ -7,6 +7,12 @@
 
 ### Added — 2026-12-14
 
+- `astock_monitor/multiple.py`:纯标准库的多重检验校正——Benjamini–Hochberg(1995)step-up FDR
+  (校正 q 值带单调修正)、`bh_adjust`、Bonferroni、`dsr_to_p`。18 个单测(已知答案 + 1,000 组随机
+  性质测试:与独立参考实现一致、q 单调、存活 ⇔ q_adj ≤ q、BH ⊇ Bonferroni)。
+  对拍脚本 `scripts/verify/verify_fdr_crosscheck.py`:与 csqaq-monitor 的独立 BH 实现比 5,000 组,
+  决策 0 不一致;q 值 94.0% 不同(最大差 0.687),差异全部来自对方缺单调修正。
+  **尚未接入决策简报 / CLI**,只是库模块。全量 359 → 377 测;只装 pytest 的干净环境 302 通过 / 53 跳过 / 0 失败。
 - `astock_monitor/dsr.py`:零依赖实现 PSR / 期望最大夏普 / Deflated Sharpe Ratio
   (Bailey & López de Prado 2014),用标准库 `statistics.NormalDist`。
   四方对拍脚本 `scripts/verify/verify_dsr_crosscheck.py`:vs skfolio / oos-lab 最差 2.4e-5

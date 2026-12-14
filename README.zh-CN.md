@@ -11,7 +11,7 @@
 |---|---|
 | License | CC BY-NC-SA 4.0(可用·须署名·禁商用·相同方式共享) |
 | 出处 | [github.com/Elysia60/firefly-quant](https://github.com/Elysia60/firefly-quant)(唯一官方源,防伪见 [PROVENANCE.md](PROVENANCE.md)) |
-| 测试 | **359 单测全绿**(装 `research` 可选组;零联网、无需数据湖)。只装 pytest 的干净环境实测:284 通过 / 53 跳过 / 0 失败,见下文「依赖,说准」 |
+| 测试 | **377 单测全绿**(装 `research` 可选组;零联网、无需数据湖)。只装 pytest 的干净环境实测:302 通过 / 53 跳过 / 0 失败,见下文「依赖,说准」 |
 | 全链路 | **126.6 秒**(doctor→signal→judge→candidates→brief,实弹计时,需本地数据湖) |
 | 数据 | CNEquity TDX 湖 **含退市档案**: **11,709,009 行 / 5838 符号 / 2930 日**(2026-11-23,幸存者偏差闭合)+ akshare(EM 解耦) |
 | 定位 | **风险监控与研究基座,不是盈利策略引擎**。无实盘。不构成投资建议。 |
@@ -59,6 +59,8 @@
 
 **四方对拍(2026-12-14)**:同一组输入分别用本模块、skfolio 1.17、oos-lab 0.4.0、以及维护者姊妹项目 csqaq-monitor 里独立写的实现计算;五个案例(DSR 落在 0.07–0.95)对 skfolio/oos-lab 的最大绝对差 **2.4e-5**(残差来自偏度/峰度的有偏/无偏估计方式,本模块用有偏样本矩;与论文作者的参考代码是否一致,未核验),对 csqaq 最差 3.5e-14。复现:`python scripts/verify/verify_dsr_crosscheck.py`(两个参考库是可选的,不是运行时依赖)。
 
+**注册表整体的多重检验**:`astock_monitor/multiple.py`(同样纯标准库)把每条结论的 DSR 换成 p 值(`1 − DSR`),再做 Benjamini–Hochberg(1995)step-up 的 FDR 控制,校正后 q 值带单调(step-up)修正;另附 Bonferroni 作为保守下界。**对拍(2026-12-14)**:与姊妹项目的独立 BH 实现比 5,000 组随机 p 值,保留/剔除决策 **5,000 组全部一致**;校正 q 值在 94.0% 的案例里不同(最大差 0.687),原因是对方实现省略了单调修正。复现:`python scripts/verify/verify_fdr_crosscheck.py`(仅在姊妹仓库存在于本机时运行)。**尚未接入决策简报与 CLI**,目前只是带测试的库模块;注册表里的 Bonferroni 数字仍是手工算的。
+
 **仍是缺口**:每条注册结论的试验数目前是手工记录的。如果试验数被低估,DSR 就会偏高。下一步是校准研究(已知零假设下的 size / power)。
 
 ## 快速开始
@@ -69,12 +71,12 @@
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e ".[research]"                   # 只装核心: pip install -e .(顺带装 firefly 命令)
-python -m pytest tests/ -q                      # 359 测(零联网;装了 research 组全绿)
+python -m pytest tests/ -q                      # 377 测(零联网;装了 research 组全绿)
 python scripts/check_contract.py                # README 承诺 vs 实际;退出码 0 = 诚实(见 CONSTRAINTS.md)
 python -m astock_monitor.cli doctor             # 11 项自检(含 bars 新鲜度)
 ```
 
-只装 pytest 的干净环境(2026-12-14 新建 venv 实测):**284 通过 / 53 跳过 / 0 失败 / 0 错误**。每一个跳过都是依赖门控(`@unittest.skipUnless(have(...))` 或 `pytest.importorskip`),报告为 skipped 而非 passed;装上 `research` 可选组后 359 个全部运行。两种环境下测试都不碰网络。
+只装 pytest 的干净环境(2026-12-14 新建 venv 实测;收集到 355 个,另 22 个所在模块被 `importorskip` 整文件跳过、不计入收集):**302 通过 / 53 跳过 / 0 失败 / 0 错误**。每一个跳过都是依赖门控(`@unittest.skipUnless(have(...))` 或 `pytest.importorskip`),报告为 skipped 而非 passed;装上 `research` 可选组后 377 个全部运行。两种环境下测试都不碰网络。
 
 跑完整日更链路需要本地数据湖,**仓库不含**(体积与再分发原因)。`python -m astock_monitor.cli backfill` 从 CNEquity TDX 源构建;本地路径在 `configs/cnequity.toml`(已 gitignore)。
 

@@ -68,4 +68,8 @@ python scripts/check_contract.py --repo PATH  # 检查别的副本
   `ridge_selector` `rmt_cov`):以可选组 `research` 声明;依赖它们的测试已于 2026-12-14 全部门控(采用了「门控」方案),
   剩下的「重写成纯标准库」对 HMM/CSCV 不必要,不做。
 - **C4 在缺可选依赖的环境里只能 WARN**:被 `importorskip` 的文件不参与收集,干净环境收集数 332 与 README 声明的 359 不可比;装齐 `research` 组后 C4 恢复为 FAIL 级核对。
-- 挂到 `.git/hooks/pre-commit`(本机)与 CI(等 workflow scope 批下来之后)。
+- ~~挂到 `.git/hooks/pre-commit`(本机)~~ 已做(2026-12-14):`.githooks/pre-commit` + `git config core.hooksPath .githooks`,
+  完整检查含 C4(约 23 秒);负向测试通过(把 README 的 377 改成 376 → 钩子 exit 1)。解释器选取见 CONTRIBUTING。
+  CI 仍等 workflow scope。
+- FDR(`astock_monitor/multiple.py`)已实现并对拍,但**未接入决策简报 / CLI**;注册表里的 Bonferroni 数字仍是手算。
+  接入时需决定:按家族(每个注册 ID)还是全表一起校正,以及 q 取多少——这是研究决策,不是工程决策。

@@ -49,6 +49,8 @@ Every hypothesis test and every strategy variant tried in the research log is ad
 
 **Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17, oos-lab 0.4.0 and an independently written implementation from the maintainer's sibling project (csqaq-monitor). Worst absolute difference across five cases spanning DSR 0.07–0.95 was **2.4e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased sample-moment form; whether it matches the authors' reference code was not verified). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
 
+**Multiple testing across the registry:** `astock_monitor/multiple.py` (also pure standard library) turns each DSR into a p-value (`1 − DSR`) and applies Benjamini–Hochberg (1995) step-up FDR control at a chosen q, with the monotone (step-up) correction of the adjusted q-values; Bonferroni is included as the conservative bound. **Cross-check (2026-12-14):** against the sibling project's independent BH implementation on 5,000 random p-value vectors, the reject/keep decisions agreed in **all 5,000**; the adjusted q-values differed in 94.0% of cases (max 0.687) because that implementation omits the monotone correction. Reproduce with `python scripts/verify/verify_fdr_crosscheck.py` (only runs where the sibling repo is present locally). Not yet wired into the decision brief or the CLI: it is a tested library module only, and the registry's own Bonferroni figures were computed by hand.
+
 **Still a gap:** the trial count for each registered conclusion is kept by hand. If trials were under-counted, the DSR is overstated. A calibration study (size / power under known nulls) is the next step.
 
 ## Quick start
@@ -59,12 +61,12 @@ Every hypothesis test and every strategy variant tried in the research log is ad
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e ".[research]"       # core alone: pip install -e .   (adds the `firefly` command)
-python -m pytest tests/ -q         # 359 tests, offline, no market data; all green with the research extra
+python -m pytest tests/ -q         # 377 tests, offline, no market data; all green with the research extra
 python scripts/check_contract.py   # README promises vs reality; exit 0 = honest (see CONSTRAINTS.md)
 python -m astock_monitor.cli doctor
 ```
 
-With **pytest only** (no `research` extra), measured 2026-12-14 in a fresh venv, of 359 collected tests: **284 pass, 53 skipped, 0 fail, 0 error**. Every skip is dependency-gated (`@unittest.skipUnless(have(...))` or `pytest.importorskip`) and reported as skipped, never as passed; with the `research` extra installed all 359 run. The suite never touches the network either way.
+With **pytest only** (no `research` extra), measured 2026-12-14 in a fresh venv, of 355 collected tests (22 more live in modules that are skipped whole by `importorskip` and are not collected): **302 pass, 53 skipped, 0 fail, 0 error**. Every skip is dependency-gated (`@unittest.skipUnless(have(...))` or `pytest.importorskip`) and reported as skipped, never as passed; with the `research` extra installed all 377 run. The suite never touches the network either way.
 
 Running the full daily pipeline needs a local data lake, which is **not included** in the repository (size and redistribution reasons). `python -m astock_monitor.cli backfill` builds it from the CNEquity TDX source; `configs/cnequity.toml` holds the local path and is git-ignored. The end-to-end chain (doctor → signal → judge → candidates → brief) takes **126.6 s** on the maintainer's machine with the lake in place.
 

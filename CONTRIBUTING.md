@@ -7,9 +7,15 @@
 ## 先跑这两样
 
 ```bash
-python -m pytest tests/ -q                 # 全绿,零联网、零依赖
+pip install -e ".[research,test]"            # 研究模块依赖走 research 可选组;核心 dependencies = []
+python -m pytest tests/ -q                 # 全绿,零联网;未装 research 组时相关测试按门控跳过
 python scripts/check_contract.py           # 退出码 0(允许 WARN)
 ```
+
+本机钩子(可选,推荐):`git config core.hooksPath .githooks` 后,每次提交自动跑完整 `check_contract.py`
+(含真跑 pytest 收集核对 README 测试数,实测约 23 秒);README 数字漂移在提交时就会被拦下。`FAST=1 git commit` 跳过该项。
+钩子用的解释器按 `$PYTHON` → `git config firefly.python <路径>` → 仓库 `.venv/` → PATH 上的 `python` 顺序选取;
+该解释器必须装有 `research` 组与 pytest,否则 C2b 会以导入失败拦下提交(设计行为)。
 
 ## 硬规则(违反 = 合同 FAIL = 不合并)
 

@@ -1,0 +1,26 @@
+#!/bin/sh
+# pre-commit: README 承诺 vs 实际(含 C4:真跑 pytest 收集,核对 README 测试数,约 20–30 秒)。
+# 启用一次即可: git config core.hooksPath .githooks
+# FAST=1 git commit ...  → 跳过 C4(秒级,但 README 数字漂移查不出来)
+#
+# 用哪个解释器(按顺序):
+#   1. 环境变量 $PYTHON
+#   2. git config firefly.python <路径>      (本机配置,不进仓库)
+#   3. 仓库内 .venv/Scripts/python.exe 或 .venv/bin/python
+#   4. PATH 上的 python
+# C2b 检查的是「当前解释器能否导入全部模块」,C4 需要 pytest 与 research 组才可比,
+# 所以解释器必须装齐,否则会被拦下或降为 WARN——这是设计行为,不是钩子坏了。
+# 跳过(不建议): git commit --no-verify
+set -e
+root=$(git rev-parse --show-toplevel)
+cd "$root"
+PY="${PYTHON:-$(git config --get firefly.python 2>/dev/null || true)}"
+if [ -z "$PY" ]; then
+  if [ -x .venv/Scripts/python.exe ]; then PY=.venv/Scripts/python.exe
+  elif [ -x .venv/bin/python ]; then PY=.venv/bin/python
+  elif command -v python >/dev/null 2>&1; then PY=python
+  else PY=python3; fi
+fi
+if [ -n "${FAST:-}" ]; then EXTRA="--no-collect"; else EXTRA=""; fi
+echo "[pre-commit] check_contract.py $EXTRA  ($PY)"
+"$PY" scripts/check_contract.py $EXTRA
