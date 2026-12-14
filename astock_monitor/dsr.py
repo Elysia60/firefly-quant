@@ -24,9 +24,11 @@ Performance" (2008)。参考实现: skfolio `deflated_sharpe_ratio` 与 oos-lab
 峰度为非超额峰度(正态=3)——用超额峰度会算偏。
 
 方法学选择(与 skfolio/oos-lab 的已知差异):
-  偏度/峰度用有偏矩估计(np.mean(z**k)),与 Bailey 原始实现一致。
-  oos-lab/skfolio 用无偏小样本校正,T 越小差异越大(T=100 时 DSR 相差 ~1e-5,
-  T≥1000 时 <1e-6)。两种都符合论文定义;本模块选有偏是为了与原文可复现。
+  偏度/峰度用有偏矩估计(直接取样本矩 np.mean(z**k),不做小样本校正)。
+  oos-lab/skfolio 用无偏校正,T 越小差异越大(T=100 时 DSR 相差 ~1e-5,
+  T≥1000 时 <1e-6)。两种都符合论文定义;本模块选有偏是为了让结果只由样本矩
+  直接决定、可手算复核。(注: 与论文作者原始代码是否一致,本仓库未核验。)
+  n_trials 允许非整数(有效试验数),与 skfolio 口径相同。
 
 判读阈值(预注册,写死): DSR ≥ 0.95 通过;0.90–0.95 弱通过;<0.90 不过。
 
@@ -86,9 +88,13 @@ def _moments(returns) -> tuple:
 def psr(returns, sr_star: float = 0.0) -> float:
     """概率夏普比率: 真实 SR > sr_star 的概率。"""
     T, sr, skew, kurt = _moments(returns)
-    denom = math.sqrt(1.0 - skew * sr + (kurt - 1.0) / 4.0 * sr * sr)
-    if denom <= 0:
-        raise ValueError("PSR 分母非正,检查收益分布")
+    inner = 1.0 - skew * sr + (kurt - 1.0) / 4.0 * sr * sr
+    if inner <= 0:
+        # 可达(2026-12-14 实测): 强负 SR + 近两点分布(峰度<1)时被开方数为负,
+        # 例如 T=5 全负序列 SR≈-3.9、γ₃≈-0.32、γ₄≈0.9 → 值≈-0.43。此时 PSR 无定义。
+        # 注意必须先判 inner 再 sqrt,否则抛的是 math domain error 而非本提示。
+        raise ValueError("PSR 分母非正(强负 SR + 低峰度),PSR 无定义")
+    denom = math.sqrt(inner)
     return _norm_cdf((sr - sr_star) * math.sqrt(T - 1) / denom)
 
 
@@ -108,15 +114,18 @@ def expected_max_sharpe(n_trials: float, var_sharpe_across_trials: float) -> flo
 
 def dsr(returns, trial_sharpe_ratios=None, n_trials=None,
         var_sharpe_across_trials=None) -> float:
-    """虚值夏普比率 = PSR(SR₀)。两种等价输入:
-      - trial_sharpe_ratios: 全部试验的每期 SR 列表(推荐,自动算 N 与 V)
+    """虚值夏普比率 = PSR(SR₀)。两种输入,只能给一种:
+      - trial_sharpe_ratios: 全部试验的每期 SR 列表(自动算 N 与 V)
       - n_trials + var_sharpe_across_trials: 只知道数量与离散度时
-    """
+    两套同时给会报错,不静默取其一。"""
     if trial_sharpe_ratios is not None:
+        if n_trials is not None or var_sharpe_across_trials is not None:
+            raise ValueError("trial_sharpe_ratios 与 n_trials/var 二选一,不要同时给")
         s = np.asarray(trial_sharpe_ratios, dtype=float).ravel()
         if s.size < 1:
             raise ValueError("trial_sharpe_ratios 不能为空")
-        n_trials, var_sharpe_across_trials = s.size, float(s.var(ddof=1)) if s.size > 1 else 0.0
+        n_trials = s.size
+        var_sharpe_across_trials = float(s.var(ddof=1)) if s.size > 1 else 0.0
     if n_trials is None or var_sharpe_across_trials is None:
         raise ValueError("需提供 trial_sharpe_ratios,或 n_trials + var_sharpe_across_trials")
     return psr(returns, expected_max_sharpe(n_trials, var_sharpe_across_trials))
@@ -131,9 +140,15 @@ def dsr_band(value: float) -> str:
     return "不过(<0.90)"
 
 
-def run_on_file(path) -> dict:
-    """对 final_combination.json 的 A/B/C/D 家族跑 DSR:
-    每个家族的 IS 赢家作为被检验收益,四个家族的 SR 作为试验集。
+def run_on_file(path, n_trials=None, var_sharpe_across_trials=None) -> dict:
+    """对 final_combination.json 的 A/B/C/D 家族跑 DSR。
+
+    口径(必须读):
+    - 只有 SR 最高的那个家族得到的是论文意义上的 DSR(它才是"被选中的赢家");
+      其余家族的数字仅作参照,字段 strict_dsr=False。
+    - 默认 N=家族数、V=家族间 SR 方差,几乎必然低估真实试验数 → DSR 偏高。
+      知道真实试验数时用 n_trials / var_sharpe_across_trials 显式传入。
+    - 单个家族不可计算(零方差、PSR 分母非正)时记 null,不影响其余家族。
     """
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     strats = d["strategies"]
@@ -143,12 +158,23 @@ def run_on_file(path) -> dict:
     series = {k: v[-T:] for k, v in series.items()}
     trial_srs = [float(v.mean() / v.std(ddof=1)) if v.std(ddof=1) > 1e-12 else 0.0
                  for v in series.values()]
+    best = names[int(np.argmax(trial_srs))]
+    if n_trials is None or var_sharpe_across_trials is None:
+        n_trials, var_sharpe_across_trials = len(names), float(np.var(trial_srs, ddof=1)) if len(names) > 1 else 0.0
     out = {"T": T, "trial_sharpe_ratios": dict(zip(names, [round(x, 5) for x in trial_srs])),
-           "n_trials": len(names), "note": "DSR 对'被选中的赢家'做检验;N=家族数,试验数若被低估则 DSR 偏高",
-           "method": "Bailey & López de Prado 2014; 零依赖实现,与 skfolio/oos-lab 对拍", "strategies": {}}
-    for k in names:
-        v = dsr(series[k], trial_sharpe_ratios=trial_srs)
-        out["strategies"][k] = {"dsr": round(v, 4), "band": dsr_band(v)}
+           "n_trials": n_trials, "var_sharpe_across_trials": var_sharpe_across_trials,
+           "selected_winner": best,
+           "note": "strict_dsr=True 的那个家族才是论文意义上的 DSR;其余仅参照。"
+                   "N/V 若低估则 DSR 偏高;家族间 SR 相关且带选择偏差,不满足 iid 零真值假设。",
+           "method": "Bailey & López de Prado 2014; 零依赖实现,与 skfolio/oos-lab/csqaq 对拍",
+           "strategies": {}}
+    for k, r in zip(names, series.values()):
+        try:
+            v = dsr(r, n_trials=n_trials, var_sharpe_across_trials=var_sharpe_across_trials)
+            out["strategies"][k] = {"dsr": round(v, 4), "band": dsr_band(v),
+                                    "strict_dsr": k == best}
+        except ValueError as exc:
+            out["strategies"][k] = {"dsr": None, "band": f"不可计算: {exc}", "strict_dsr": k == best}
     return out
 
 

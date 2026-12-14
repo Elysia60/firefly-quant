@@ -4,7 +4,9 @@
 需在隔离环境安装参考库(不进主依赖):
   pip install skfolio oos-lab
 用法: python scripts/verify/verify_dsr_crosscheck.py
-输出: 每个案例三方的 DSR 与最大绝对误差。误差应在 1e-10 量级。
+输出: 每个案例各方的 DSR 与最大绝对误差。有偏矩(本模块) vs 无偏矩(skfolio/oos-lab)
+      的系统差在 T=100 时约 1e-5 量级,所以逐案容差设 1e-4(不是 1e-10);
+      csqaq 同为有偏矩,与本模块差约 1e-14。
 """
 import sys
 from pathlib import Path
@@ -26,9 +28,13 @@ def case_normal(T, mu, sigma):
 
 
 def case_fat_tails(T, mu):
-    """学生 t 尾巴 + 偏态: 非正态案例。"""
-    r = RNG.standard_t(df=4, size=T) * 0.01 + mu
-    r = r - np.exp(RNG.normal(0, 0.5, size=T)) * 0.005  # 偶发大负值 → 负偏
+    """学生 t(df=10, 母体峭度有限=4) + 负偏: 非正态案例。
+
+    注意 df 必须 >4,否则母体峭度无穷,样本峭度不稳定且 DSR 常饱和到 0;
+    负偏位移要控制在 mu 同量级以下,否则均值被压成强负、SR 爆负,案例又饱和。
+    """
+    r = RNG.standard_t(df=10, size=T) * 0.01 + mu
+    r = r - np.exp(RNG.normal(0, 0.5, size=T)) * 2e-4  # 均值≈-2.3e-4,保留正 SR
     return r
 
 
@@ -38,7 +44,7 @@ CASES = [
     ("normal_null", case_normal(1000, 0.0, 0.01), 10, 1e-4),
     ("normal_weak_edge", case_normal(1000, 5e-4, 0.01), 10, 1e-4),
     ("normal_edge_many_trials", case_normal(1000, 8e-4, 0.01), 500, 1e-4),
-    ("fat_tails_edge", case_fat_tails(2000, 5e-4), 24, 2e-4),
+    ("fat_tails_edge", case_fat_tails(2000, 9e-4), 24, 2e-4),
     ("short_series", case_normal(100, 1.5e-3, 0.01), 5, 1e-4),
 ]
 
