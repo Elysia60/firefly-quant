@@ -42,35 +42,29 @@ import json
 import math
 import sys
 from pathlib import Path
+from statistics import NormalDist
 
 import numpy as np
 
 THRESH_PASS = 0.95
 THRESH_WEAK = 0.90
 EULER_GAMMA = 0.5772156649015329
+_ND = NormalDist()
 
 
 def _norm_cdf(x: float) -> float:
-    """标准正态 CDF(erfc 形式,数值稳定)。"""
-    return 0.5 * math.erfc(-x / math.sqrt(2.0))
+    """标准正态 CDF(标准库 NormalDist)。"""
+    return _ND.cdf(x)
 
 
 def _norm_ppf(p: float) -> float:
-    """标准正态分位数 Z⁻¹: 对 _norm_cdf 做二分求解。
+    """标准正态分位数 Z⁻¹(标准库 NormalDist,不做手写近似)。
 
-    不依赖 scipy,也不手抄近似公式系数(降低出错面)。区间 [-40, 40],
-    300 次迭代后精度远超双精度需要。
+    做法沿用姊妹项目 csqaq-monitor `quant_pro.deflated_sharpe`(v1.5)。
     """
     if not 0.0 < p < 1.0:
         raise ValueError(f"ppf 要求 0<p<1,得到 p={p}")
-    lo, hi = -40.0, 40.0
-    for _ in range(300):
-        mid = 0.5 * (lo + hi)
-        if _norm_cdf(mid) < p:
-            lo = mid
-        else:
-            hi = mid
-    return 0.5 * (lo + hi)
+    return _ND.inv_cdf(p)
 
 
 def _moments(returns) -> tuple:

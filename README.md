@@ -48,7 +48,7 @@ The system did not beat buy-and-hold. The drawdown differs by **42.8 percentage 
 
 Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). That count feeds `astock_monitor/dsr.py`, a zero-dependency implementation of the Probabilistic Sharpe Ratio and the Deflated Sharpe Ratio (Bailey & López de Prado 2014).
 
-**Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17 and oos-lab 0.4.0. Worst absolute difference across five cases spanning DSR 0.05–0.97 was **2.3e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased form, as in the original paper). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
+**Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17, oos-lab 0.4.0 and an independently written implementation from the maintainer's sibling project (csqaq-monitor). Worst absolute difference across five cases spanning DSR 0.05–0.97 was **2.3e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased form, as in the original paper). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
 
 **Still a gap:** the trial count for each registered conclusion is kept by hand. If trials were under-counted, the DSR is overstated. A calibration study (size / power under known nulls) is the next step.
 

@@ -62,7 +62,27 @@ def main() -> int:
         worst = max(worst, e)
         print(f"expected_max_sharpe N={n:<5d} ours={expected_max_sharpe(n, v):.10f} "
               f"oos-lab={oos_emr(n, v):.10f} err={e:.2e}")
-    print(f"\nWORST_ABS_ERR={worst:.3e}")
+    print(f"\nWORST_ABS_ERR(skfolio,oos-lab)={worst:.3e}")
+    # 第四方(可选): 姊妹项目 csqaq-monitor 的 v1.5 实现(纯标准库,独立写成)。
+    # 它要求被检验 SR 是 sr_list 的最大值,故把其余试验构造成"都低于被检验者"。
+    try:
+        sys.path.insert(0, r"C:\Users\14676\Documents\02-项目开发\CS2皮肤追踪\csqaq-monitor")
+        from csqaq_monitor.quant_pro import deflated_sharpe as csqaq_ds
+    except Exception as exc:  # noqa: BLE001
+        print(f"csqaq 第四方跳过(未找到姊妹项目): {exc}")
+    else:
+        from astock_monitor.dsr import _moments
+        import math
+        worst4 = 0.0
+        for name, r, n, var in CASES:
+            T, sr, skew, kurt = _moments(r)
+            others = sr - np.abs(RNG.normal(0.0, math.sqrt(var), size=n - 1))
+            srs = others.tolist() + [sr]
+            ref = csqaq_ds(srs, T, skew, kurt)["dsr_prob"]
+            ours = dsr(r, trial_sharpe_ratios=srs)
+            worst4 = max(worst4, abs(ours - ref))
+            print(f"csqaq {name:24s} ours={ours:.8f} csqaq={ref:.8f} err={abs(ours-ref):.2e}")
+        worst = max(worst, worst4)
     # 误差来源说明(2026-12-14 实测): 三方公式一致,差异全部来自偏度/峰度的估计方式——
     # 本模块与论文原始实现一致用有偏矩估计(np.mean(z**k));
     # oos-lab 用 scipy 无偏校正(bias=False),skfolio 同样带小样本校正。
