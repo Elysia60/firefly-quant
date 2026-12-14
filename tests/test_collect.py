@@ -8,6 +8,7 @@ from pathlib import Path
 
 from astock_monitor import collect
 from astock_monitor.store import get_conn, init_db
+from tests.optional_deps import have
 
 
 def _temp_cfg(tmp: str) -> dict:
@@ -57,6 +58,7 @@ class FakeLimiter(collect.RateLimiter):
         self._last_call = time.monotonic()
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class SanitizeRawSpotTest(unittest.TestCase):
     """2026-11-17 日更 FAILED rc=1 根因回归:EM '-' 空值必须清洗成 NaN 再落 parquet。"""
 
@@ -78,6 +80,7 @@ class SanitizeRawSpotTest(unittest.TestCase):
         self.assertEqual(len(collect.sanitize_raw_spot(df)), 2)  # 停牌股保留,不删行
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class CollectDailyDashValueTest(unittest.TestCase):
     """端到端:fetcher 返回含 '-' 的快照,日更仍应成功落盘(而不是 pyarrow 崩)。"""
 
@@ -178,6 +181,7 @@ class RateLimiterTest(unittest.TestCase):
         self.assertIsNotNone(rl.blocked_until())  # 退避已记录
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class CollectDailyTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -255,6 +259,7 @@ class CollectDailyTest(unittest.TestCase):
         self.assertEqual(collect.symbol_sina("000003"), "sz000003")
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class NormalizeTest(unittest.TestCase):
     def test_normalize_em_hist(self):
         import pandas as pd
@@ -274,6 +279,7 @@ class NormalizeTest(unittest.TestCase):
         self.assertAlmostEqual(b["breadth_ratio"], 0.5)
 
 
+@unittest.skipUnless(have("pandas", "requests"), "需要 pandas+requests")
 class SpotFetchTest(unittest.TestCase):
     """自建快照采集:单页快路 / 翻页补齐 / 断连判定为限流。零联网(requester 注入)。"""
 
@@ -343,6 +349,7 @@ class SpotFetchTest(unittest.TestCase):
 
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class DiffToSpotDfTest(unittest.TestCase):
     """'-' 占位符清洗回归(2026-11-17 15:40 实弹 rc=1 教训)。
 

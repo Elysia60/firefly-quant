@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """financials.py 单测:业绩报表采集(零联网,fake fetcher)。"""
+import pytest
+pytest.importorskip("pandas", reason="需要 pandas(research 可选组: pip install -e '.[research]')")
 import sqlite3
 import tempfile
 import unittest

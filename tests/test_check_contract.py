@@ -354,10 +354,22 @@ class TestExitCode(unittest.TestCase):
 
 
 class TestMainOnRealRepo(unittest.TestCase):
-    """集成: 对本仓库跑 --no-collect,除待办 WARN 外必须全 PASS、退出码 0。"""
+    """集成: 对本仓库跑 --no-collect。装齐可选依赖 → 退出码 0;缺 → 退出码 1 且失败的必须是 C2b(合同在正确工作)。"""
 
-    def test_no_collect_exit_zero(self):
-        self.assertEqual(CC.main(["--no-collect"]), 0)
+    def test_no_collect_exit_code_follows_environment(self):
+        code = CC.main(["--no-collect"])
+        missing = CC.missing_optional(REPO)
+        if not missing:
+            self.assertEqual(code, 0)
+        else:
+            self.assertEqual(code, 1, f"缺 {missing} 时 C2b 应当 FAIL")
+            failed = [cid for cid, st, _ in CC.run_all(REPO, do_collect=False) if st == CC.FAIL]
+            self.assertIn("C2b", failed)
+
+    def test_missing_optional_reports_in_clean_env(self):
+        """装齐时为空列表;缺时列出的是发行版名(不是 import 名)。"""
+        missing = CC.missing_optional(REPO)
+        self.assertTrue(all(m in {"numpy", "pandas", "scikit-learn"} for m in missing))
 
     def test_bad_repo_path_exit_two(self):
         with tempfile.TemporaryDirectory() as d:

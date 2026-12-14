@@ -1,5 +1,7 @@
 # -*- coding: utf-8 -*-
 """portfolio.py 单测:TopK/逆波动率/单票上限/regime 缩放/变动检测。"""
+import pytest
+pytest.importorskip("pandas", reason="需要 pandas(research 可选组: pip install -e '.[research]')")
 import unittest
 from datetime import date
 

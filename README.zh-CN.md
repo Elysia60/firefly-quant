@@ -11,7 +11,7 @@
 |---|---|
 | License | CC BY-NC-SA 4.0(可用·须署名·禁商用·相同方式共享) |
 | 出处 | [github.com/Elysia60/firefly-quant](https://github.com/Elysia60/firefly-quant)(唯一官方源,防伪见 [PROVENANCE.md](PROVENANCE.md)) |
-| 测试 | **358 单测全绿**(装 `research` 可选组时;零联网、无需数据湖)。只装 pytest 的干净环境实测:292 通过 / 14 跳过 / 51 因缺 numpy·pandas 而失败或无法收集,见下文「依赖,说准」 |
+| 测试 | **359 单测全绿**(装 `research` 可选组;零联网、无需数据湖)。只装 pytest 的干净环境实测:284 通过 / 53 跳过 / 0 失败,见下文「依赖,说准」 |
 | 全链路 | **126.6 秒**(doctor→signal→judge→candidates→brief,实弹计时,需本地数据湖) |
 | 数据 | CNEquity TDX 湖 **含退市档案**: **11,709,009 行 / 5838 符号 / 2930 日**(2026-11-23,幸存者偏差闭合)+ akshare(EM 解耦) |
 | 定位 | **风险监控与研究基座,不是盈利策略引擎**。无实盘。不构成投资建议。 |
@@ -69,12 +69,12 @@
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e ".[research]"                   # 只装核心: pip install -e .(顺带装 firefly 命令)
-python -m pytest tests/ -q                      # 358 测(零联网;装了 research 组全绿)
+python -m pytest tests/ -q                      # 359 测(零联网;装了 research 组全绿)
 python scripts/check_contract.py                # README 承诺 vs 实际;退出码 0 = 诚实(见 CONSTRAINTS.md)
 python -m astock_monitor.cli doctor             # 11 项自检(含 bars 新鲜度)
 ```
 
-只装 pytest 的干净环境(2026-12-14 新建 venv 实测),358 测里:**292 通过;14 跳过**(按依赖门控,报告为 skipped 而非 passed);**26 个无法收集**,因为所在 4 个测试文件顶层 import numpy/pandas(`test_cscv_pbo` `test_financials` `test_hmm_regime` `test_portfolio`);**25 个运行时失败**,因为测试体内直接用了 pandas/numpy 却没门控(`test_collect` 13、`test_doctor` 6、`test_riskfactors` 6);`check_contract` 自己的集成测试也会失败,但失败得对——它报出的正是这 7 个模块不可导入。这 25 个要不要加门控是待决事项(见 CONSTRAINTS.md)。两种环境下测试都不碰网络。
+只装 pytest 的干净环境(2026-12-14 新建 venv 实测):**284 通过 / 53 跳过 / 0 失败 / 0 错误**。每一个跳过都是依赖门控(`@unittest.skipUnless(have(...))` 或 `pytest.importorskip`),报告为 skipped 而非 passed;装上 `research` 可选组后 359 个全部运行。两种环境下测试都不碰网络。
 
 跑完整日更链路需要本地数据湖,**仓库不含**(体积与再分发原因)。`python -m astock_monitor.cli backfill` 从 CNEquity TDX 源构建;本地路径在 `configs/cnequity.toml`(已 gitignore)。
 

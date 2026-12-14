@@ -31,6 +31,11 @@
   C1 新增 `ast` 静态检查顶层第三方 import;C4 锚点从「含 pytest 字样」收紧为命令行/表头行(首版把说明段落误报成漂移)。
 - `tests/test_dsr.py` 去掉硬编码的本机绝对路径 `sys.path.insert`,fixture 改为去均值构造
   (旧版 B 家族边际只有 1σ,靠 numpy 种子碰巧成立,换 RNG 即翻车)。
+- **依赖门控补齐,干净环境 0 失败**:9 个用 pandas/numpy/requests 构造 fixture 的测试类加类级
+  `@unittest.skipUnless(have(...))`(`tests/optional_deps.py`),4 个顶层 import 研究模块的测试文件加
+  `pytest.importorskip`。只装 pytest 的新建 venv:从「26 失败 / 4 收集错误」变为 **284 通过 / 53 跳过 / 0 失败 / 0 错误**;
+  跳过基线 `skip_baseline` 8→22(每一条都可见、不计入通过数)。C4 在缺可选依赖的环境里降为 WARN(收集数不可比)。
+  pyproject 新增 `test` 可选组(`pytest`、`requests`)。
 
 ### Fixed — 2026-12-14
 

@@ -3,6 +3,8 @@
 
 EM 性质(loglik 单调) + 两态恢复 + 概率归一 + 确定性 + 状态语义稳定(均值升序)。
 """
+import pytest
+pytest.importorskip("numpy", reason="需要 numpy(research 可选组: pip install -e '.[research]')")
 import sys
 import unittest
 

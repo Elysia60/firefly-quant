@@ -10,8 +10,10 @@ from pathlib import Path
 from astock_monitor import doctor
 from astock_monitor.store import get_conn, init_db
 from tests.test_collect import _temp_cfg
+from tests.optional_deps import have
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class DoctorTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.TemporaryDirectory()
@@ -88,6 +90,7 @@ def _write_daily_bars(lake: Path, rows: list[dict]):
     pd.DataFrame(rows).to_parquet(part / "part-merged.parquet", index=False)
 
 
+@unittest.skipUnless(have("pandas"), "需要 pandas")
 class DataQualityTest(unittest.TestCase):
     """DQ 三检查: 日历对账(XSHG)/涨跌幅对拍(注入 fetcher 零联网)/sanity 清单。"""
 

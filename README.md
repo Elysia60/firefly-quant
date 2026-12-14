@@ -59,12 +59,12 @@ Every hypothesis test and every strategy variant tried in the research log is ad
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e ".[research]"       # core alone: pip install -e .   (adds the `firefly` command)
-python -m pytest tests/ -q         # 358 tests, offline, no market data; all green with the research extra
+python -m pytest tests/ -q         # 359 tests, offline, no market data; all green with the research extra
 python scripts/check_contract.py   # README promises vs reality; exit 0 = honest (see CONSTRAINTS.md)
 python -m astock_monitor.cli doctor
 ```
 
-With **pytest only** (no `research` extra), measured 2026-12-14 in a fresh venv, of 358 tests: **292 pass**; **14 skipped** (dependency-gated, reported as skipped, not passed); **26 cannot be collected** because their 4 test modules import numpy/pandas at module level (`test_cscv_pbo`, `test_financials`, `test_hmm_regime`, `test_portfolio`); **25 fail at run time** because they use pandas/numpy inside test bodies without gating (`test_collect` 13, `test_doctor` 6, `test_riskfactors` 6); and `check_contract`'s own integration test fails for the right reason — it reports that those 7 modules are unimportable. Whether to gate those 25 tests is an open decision (see CONSTRAINTS.md). The suite never touches the network either way.
+With **pytest only** (no `research` extra), measured 2026-12-14 in a fresh venv, of 359 collected tests: **284 pass, 53 skipped, 0 fail, 0 error**. Every skip is dependency-gated (`@unittest.skipUnless(have(...))` or `pytest.importorskip`) and reported as skipped, never as passed; with the `research` extra installed all 359 run. The suite never touches the network either way.
 
 Running the full daily pipeline needs a local data lake, which is **not included** in the repository (size and redistribution reasons). `python -m astock_monitor.cli backfill` builds it from the CNEquity TDX source; `configs/cnequity.toml` holds the local path and is git-ignored. The end-to-end chain (doctor → signal → judge → candidates → brief) takes **126.6 s** on the maintainer's machine with the lake in place.
 

@@ -30,6 +30,7 @@ dependencies = []
 # 安装: pip install -e ".[research]"   实测版本(2026-12-14): numpy 2.5.3 / pandas 3.0.6 / scikit-learn 1.9.1
 [project.optional-dependencies]
 research = ["numpy", "pandas", "scikit-learn"]
+test = ["pytest", "requests"]   # requests 只在 test_collect 的零联网 requester 测试里用
 
 [project.scripts]
 firefly = "astock_monitor.cli:main"

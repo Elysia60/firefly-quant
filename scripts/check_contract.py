@@ -238,7 +238,8 @@ def readme_claim_lines(repo: Path):
 
 def check_readme_count(repo: Path, collected):
     if collected is None:
-        return WARN, "未能取得 pytest 收集数,C4 未验证(跑 --no-collect 会跳过)"
+        return WARN, ("当前环境缺可选依赖(" + ", ".join(missing_optional(repo)) + ")或 pytest 不可用,"
+                      "收集数与 README 不可比,C4 未验证")
     claims = readme_claim_lines(repo)
     if not claims:
         return WARN, "README 未找到测试数承诺行(合同锚点丢失,请按 CONSTRAINTS.md C4 补回)"
@@ -250,8 +251,25 @@ def check_readme_count(repo: Path, collected):
     return PASS, f"README {len(claims)} 处承诺均为 {collected},与收集数一致"
 
 
+def missing_optional(repo: Path, group: str = "research") -> list:
+    """当前环境缺少的、pyproject 已声明的可选依赖(import 名),默认只看 `research` 组。"""
+    import importlib.util
+    meta = tomllib.loads((repo / "pyproject.toml").read_text(encoding="utf-8"))["project"]
+    dist_to_import = {"scikit-learn": "sklearn", "pillow": "PIL", "pyyaml": "yaml"}
+    out = []
+    for spec in meta.get("optional-dependencies", {}).get(group, []):
+        dist = re.split(r"[\s<>=!~;\[]", spec, maxsplit=1)[0].lower().replace("_", "-")
+        name = dist_to_import.get(dist, dist.replace("-", "_"))
+        if importlib.util.find_spec(name) is None:
+            out.append(dist)
+    return out
+
+
 def collect_tests(repo: Path):
-    """返回收集到的测试数;pytest 不可用或失败返回 None。"""
+    """返回收集到的测试数;pytest 不可用/失败/环境缺可选依赖(收集数不可比)返回 None。"""
+    missing = missing_optional(repo)
+    if missing:
+        return None
     try:
         proc = subprocess.run(
             [sys.executable, "-m", "pytest", "--collect-only", "-q", "-p", "no:cacheprovider", "tests"],

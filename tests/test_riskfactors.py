@@ -4,6 +4,7 @@ import importlib.util
 import unittest
 
 from astock_monitor import riskfactors as RF
+from tests.optional_deps import have
 
 
 @unittest.skipUnless(importlib.util.find_spec("pandas") and importlib.util.find_spec("numpy"),
@@ -75,6 +76,7 @@ class RiskFactorTest(unittest.TestCase):
         self.assertEqual(len(out), len(bars))
 
 
+@unittest.skipUnless(have("pandas", "numpy"), "需要 pandas+numpy")
 class DecompositionTest(unittest.TestCase):
     """P6 记分牌 %var 两列: _daily_decomposition 公式与 factor_attribution 聚合。"""
 

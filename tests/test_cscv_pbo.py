@@ -4,6 +4,8 @@
 语义校准: 有真实边际的策略 → PBO 低;纯噪声 → PBO≈0.5;
 前半程赢后半程输的"过拟合形" → PBO 升高。全部精确枚举,输出确定。
 """
+import pytest
+pytest.importorskip("numpy", reason="需要 numpy(research 可选组: pip install -e '.[research]')")
 import sys
 import unittest
 

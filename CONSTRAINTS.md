@@ -35,11 +35,14 @@
 
 ```
 noqa_baseline: 143
-skip_baseline: 8
+skip_baseline: 22
 ```
 
-`skip_baseline: 8` 的构成(2026-12-14):`test_alpha_lite.py` 6 处 `@unittest.skipUnless(_have(), "需要 pandas+numpy")`,
-`test_capability_router.py` 2 处 `skipTest("results 未随仓(本地生成)")`。
+`skip_baseline: 22` 的构成(2026-12-14):原有 8 处(`test_alpha_lite` 6 个 `skipUnless`、`test_capability_router` 2 个 `skipTest`)
++ 同日给 9 个依赖 pandas/numpy/requests 的测试类加类级 `skipUnless(have(...))`(`test_collect` 6、`test_doctor` 2、`test_riskfactors` 1)
++ 4 个顶层 import 研究模块的测试文件加 `pytest.importorskip`(`test_cscv_pbo` `test_hmm_regime` `test_financials` `test_portfolio`)。
+目的:只装 pytest 的干净环境 **0 失败 0 错误**(281 通过 / 53 跳过),跳过可见、不计入通过数。
+探测函数统一在 `tests/optional_deps.py::have`。
 
 ## 退出码
 
@@ -61,8 +64,8 @@ python scripts/check_contract.py --repo PATH  # 检查别的副本
 
 - **C7 许可证**:CC BY-NC-SA 4.0 是内容许可证,不适合代码;MIT 或 Apache-2.0 才是常规选择。
   这是仓库所有者的决定,脚本只提醒不替你选。
-- **7 个研究模块的 numpy/pandas 依赖**(`candidates` `cscv_pbo` `financials` `hmm_regime` `portfolio`
-  `ridge_selector` `rmt_cov`):目前以可选组 `research` 声明。三条路——(a) 保持现状并把 README 写准;
-  (b) 把依赖这些库的测试改成依赖门控的条件跳过,干净环境下 0 失败;(c) 重写成纯标准库。
-  (c) 对 HMM/CSCV 来说工作量大且不必要,不建议;(a)+(b) 是性价比最高的组合。
+- **7 个研究模块的 numpy/pandas/scikit-learn 依赖**(`candidates` `cscv_pbo` `financials` `hmm_regime` `portfolio`
+  `ridge_selector` `rmt_cov`):以可选组 `research` 声明;依赖它们的测试已于 2026-12-14 全部门控(采用了「门控」方案),
+  剩下的「重写成纯标准库」对 HMM/CSCV 不必要,不做。
+- **C4 在缺可选依赖的环境里只能 WARN**:被 `importorskip` 的文件不参与收集,干净环境收集数 332 与 README 声明的 359 不可比;装齐 `research` 组后 C4 恢复为 FAIL 级核对。
 - 挂到 `.git/hooks/pre-commit`(本机)与 CI(等 workflow scope 批下来之后)。
