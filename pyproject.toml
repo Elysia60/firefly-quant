@@ -24,6 +24,12 @@ classifiers = [
   "Intended Audience :: Science/Research",
 ]
 dependencies = []
+# 核心日链(doctor→signal→judge→candidates→brief 的调度、账本、日历、DSR)纯标准库。
+# 下面这些是研究/组合模块的顶层 import(candidates cscv_pbo financials hmm_regime
+# portfolio ridge_selector rmt_cov),不装则这些模块不可导入;CONSTRAINTS.md C1b 机器核对。
+# 安装: pip install -e ".[research]"   实测版本(2026-12-14): numpy 2.5.3 / pandas 3.0.6 / scikit-learn 1.9.1
+[project.optional-dependencies]
+research = ["numpy", "pandas", "scikit-learn"]
 
 [project.scripts]
 firefly = "astock_monitor.cli:main"

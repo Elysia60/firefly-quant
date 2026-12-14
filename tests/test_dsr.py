@@ -5,22 +5,25 @@
 固定单一变量;加入负对照(打乱收益后 DSR 必须下降)。
 """
 import json
-import sys
+import random
 import tempfile
 import unittest
 from pathlib import Path
+from statistics import fmean, variance
 
-import numpy as np
+from astock_monitor.dsr import dsr, psr, expected_max_sharpe, run_on_file, _norm_ppf, _norm_cdf
 
-sys.path.insert(0, r"C:\Users\14676\Documents\02-项目开发\股市量化\astock-monitor")
-from astock_monitor.dsr import dsr, psr, expected_max_sharpe, run_on_file, _norm_ppf, _norm_cdf  # noqa: E402
-
-RNG = np.random.default_rng(7)
+RNG = random.Random(7)
 NV = dict(n_trials=5, var_sharpe_across_trials=0.01)   # 合法试验参数,让边界用例走到 _moments/psr
 
 
 def noise(T=1000):
-    return RNG.normal(0.0, 0.01, size=T)
+    return [RNG.gauss(0.0, 0.01) for _ in range(T)]
+
+
+def _shift(r, x):
+    """列表版 `r + x`(原 numpy 广播语法,纯标准库后需要显式)。"""
+    return [v + x for v in r]
 
 
 class TestPpf(unittest.TestCase):
@@ -62,28 +65,28 @@ class TestDsr(unittest.TestCase):
         self.assertLess(dsr(noise(), **NV), 0.95)
 
     def test_strong_edge_passes_with_few_trials(self):
-        r = noise() + 0.003
+        r = _shift(noise(), 0.003)
         self.assertGreaterEqual(dsr(r, n_trials=2, var_sharpe_across_trials=1e-6), 0.95)
 
     def test_more_trials_deflates(self):
         """固定 V 只变 N: 试验越多 DSR 越低(单变量)。"""
-        r = noise() + 0.002
+        r = _shift(noise(), 0.002)
         few = dsr(r, n_trials=2, var_sharpe_across_trials=1e-4)
         many = dsr(r, n_trials=100, var_sharpe_across_trials=1e-4)
         self.assertLess(many, few)
 
     def test_negative_control_shuffle(self):
         """负对照: 把有边际的收益打乱均值不变,DSR 不应升高;把边际去掉后必须下降。"""
-        r = noise() + 0.002
+        r = _shift(noise(), 0.002)
         base = dsr(r, **NV)
-        self.assertLessEqual(dsr(np.random.default_rng(1).permutation(r), **NV), base + 1e-12)
-        no_edge = dsr(r - 0.002, **NV)
+        self.assertLessEqual(dsr(random.Random(1).sample(r, len(r)), **NV), base + 1e-12)
+        no_edge = dsr(_shift(r, -0.002), **NV)
         self.assertLess(no_edge, base - 0.5)          # 有区分力: 下降幅度必须显著
 
     def test_trial_list_input(self):
-        r = noise() + 0.002
+        r = _shift(noise(), 0.002)
         a = dsr(r, trial_sharpe_ratios=[0.1, 0.2, 0.15])
-        b = dsr(r, n_trials=3, var_sharpe_across_trials=float(np.var([0.1, 0.2, 0.15], ddof=1)))
+        b = dsr(r, n_trials=3, var_sharpe_across_trials=variance([0.1, 0.2, 0.15]))
         self.assertAlmostEqual(a, b, places=12)
 
     def test_single_trial_equals_psr_zero(self):
@@ -101,11 +104,11 @@ class TestDsr(unittest.TestCase):
     def test_zero_variance_raises_in_moments(self):
         """带合法试验参数,确保异常来自 _moments 而非缺参守卫。"""
         with self.assertRaisesRegex(ValueError, "方差"):
-            dsr(np.zeros(10), **NV)
+            dsr([0.0] * 10, **NV)
 
     def test_too_short_raises_in_moments(self):
         with self.assertRaisesRegex(ValueError, "4 期"):
-            dsr(np.zeros(3), **NV)
+            dsr([0.0] * 3, **NV)
 
     def test_non_positive_denominator_raises_in_psr(self):
         """强负 SR + 低峰度(T=5 全负序列)→ PSR 分母非正 → 报错来自 psr。"""
@@ -116,10 +119,16 @@ class TestDsr(unittest.TestCase):
 
 def _write_combo(tmp, flat=False):
     """造 final_combination.json: 两个有噪声家族 + 一个强边际家族(+可选平坦家族)。"""
-    rng = np.random.default_rng(3)
-    s = {"A": rng.normal(0, .01, 300).tolist(),
-         "B": (rng.normal(0, .01, 300) + 5e-4).tolist(),
-         "C": rng.normal(0, .01, 300).tolist()}
+    # 不靠种子运气: A/C 去均值后 SR 精确为 0;B 去均值后加固定边际 → SR≈0.1(敏感区,不饱和)。
+    # 旧版 B 边际 5e-4 只有 ~1σ(300 期噪声 SR 标准差≈0.058),换 RNG 就会让 C 赢。
+    rng = random.Random(3)
+
+    def fam(edge=0.0):
+        xs = [rng.gauss(0, .01) for _ in range(300)]
+        m = fmean(xs)
+        return [x - m + edge for x in xs]
+
+    s = {"A": fam(), "B": fam(1e-3), "C": fam()}
     if flat:
         s["D"] = [0.0] * 300
     p = Path(tmp) / "final_combination.json"

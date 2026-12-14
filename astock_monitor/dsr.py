@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""dsr.py — 虚值夏普比率 DSR(Bailey & López de Prado 2014 · 零依赖 numpy)
+"""dsr.py — 虚值夏普比率 DSR(Bailey & López de Prado 2014 · 纯标准库,零第三方依赖)
 
 出处: Bailey, D. H. & López de Prado, M., "The Deflated Sharpe Ratio: Correcting
 for Selection Bias, Backtest Overfitting and Non-Normality", Journal of Portfolio
@@ -24,7 +24,7 @@ Performance" (2008)。参考实现: skfolio `deflated_sharpe_ratio` 与 oos-lab
 峰度为非超额峰度(正态=3)——用超额峰度会算偏。
 
 方法学选择(与 skfolio/oos-lab 的已知差异):
-  偏度/峰度用有偏矩估计(直接取样本矩 np.mean(z**k),不做小样本校正)。
+  偏度/峰度用有偏矩估计(直接取样本矩 mean(z**k),不做小样本校正)。
   oos-lab/skfolio 用无偏校正,T 越小差异越大(T=100 时 DSR 相差 ~1e-5,
   T≥1000 时 <1e-6)。两种都符合论文定义;本模块选有偏是为了让结果只由样本矩
   直接决定、可手算复核。(注: 与论文作者原始代码是否一致,本仓库未核验。)
@@ -44,9 +44,7 @@ import json
 import math
 import sys
 from pathlib import Path
-from statistics import NormalDist
-
-import numpy as np
+from statistics import NormalDist, fmean, stdev, variance
 
 THRESH_PASS = 0.95
 THRESH_WEAK = 0.90
@@ -69,19 +67,26 @@ def _norm_ppf(p: float) -> float:
     return _ND.inv_cdf(p)
 
 
+def _as_float_list(x) -> list:
+    """列表/元组/numpy 数组都能吃,但不依赖 numpy(纯标准库)。"""
+    if hasattr(x, "ravel"):
+        x = x.ravel().tolist()
+    return [float(v) for v in x]
+
+
 def _moments(returns) -> tuple:
-    """返回 (T, SR, 偏度 γ₃, 非超额峰度 γ₄)。SR 为每期单位。"""
-    r = np.asarray(returns, dtype=float).ravel()
-    T = r.size
+    """返回 (T, SR, 偏度 γ₃, 非超额峰度 γ₄)。SR 为每期单位,σ 为样本标准差(ddof=1)。"""
+    r = _as_float_list(returns)
+    T = len(r)
     if T < 4:
         raise ValueError(f"至少需要 4 期收益,得到 T={T}")
-    mu, sigma = r.mean(), r.std(ddof=1)
+    mu, sigma = fmean(r), stdev(r)
     if sigma <= 0:
         raise ValueError("收益方差必须为正")
     sr = mu / sigma
-    z = (r - mu) / sigma
-    skew = float(np.mean(z ** 3))
-    kurt = float(np.mean(z ** 4))  # 非超额峰度,正态 ≈ 3
+    z = [(v - mu) / sigma for v in r]
+    skew = fmean(zi ** 3 for zi in z)
+    kurt = fmean(zi ** 4 for zi in z)  # 非超额峰度,正态 ≈ 3
     return T, sr, skew, kurt
 
 
@@ -121,11 +126,11 @@ def dsr(returns, trial_sharpe_ratios=None, n_trials=None,
     if trial_sharpe_ratios is not None:
         if n_trials is not None or var_sharpe_across_trials is not None:
             raise ValueError("trial_sharpe_ratios 与 n_trials/var 二选一,不要同时给")
-        s = np.asarray(trial_sharpe_ratios, dtype=float).ravel()
-        if s.size < 1:
+        s = _as_float_list(trial_sharpe_ratios)
+        if len(s) < 1:
             raise ValueError("trial_sharpe_ratios 不能为空")
-        n_trials = s.size
-        var_sharpe_across_trials = float(s.var(ddof=1)) if s.size > 1 else 0.0
+        n_trials = len(s)
+        var_sharpe_across_trials = variance(s) if len(s) > 1 else 0.0
     if n_trials is None or var_sharpe_across_trials is None:
         raise ValueError("需提供 trial_sharpe_ratios,或 n_trials + var_sharpe_across_trials")
     return psr(returns, expected_max_sharpe(n_trials, var_sharpe_across_trials))
@@ -153,14 +158,17 @@ def run_on_file(path, n_trials=None, var_sharpe_across_trials=None) -> dict:
     d = json.loads(Path(path).read_text(encoding="utf-8"))
     strats = d["strategies"]
     names = sorted(strats.keys())
-    series = {k: np.asarray(strats[k]["period_rets"], dtype=float) for k in names}
+    series = {k: _as_float_list(strats[k]["period_rets"]) for k in names}
     T = min(len(v) for v in series.values())
     series = {k: v[-T:] for k, v in series.items()}
-    trial_srs = [float(v.mean() / v.std(ddof=1)) if v.std(ddof=1) > 1e-12 else 0.0
-                 for v in series.values()]
-    best = names[int(np.argmax(trial_srs))]
+    trial_srs = []
+    for k in names:
+        v = series[k]
+        sd = stdev(v) if len(v) > 1 else 0.0
+        trial_srs.append(fmean(v) / sd if sd > 1e-12 else 0.0)
+    best = names[max(range(len(trial_srs)), key=lambda i: trial_srs[i])]  # 并列取首个,同 np.argmax
     if n_trials is None or var_sharpe_across_trials is None:
-        n_trials, var_sharpe_across_trials = len(names), float(np.var(trial_srs, ddof=1)) if len(names) > 1 else 0.0
+        n_trials, var_sharpe_across_trials = len(names), (variance(trial_srs) if len(names) > 1 else 0.0)
     out = {"T": T, "trial_sharpe_ratios": dict(zip(names, [round(x, 5) for x in trial_srs])),
            "n_trials": n_trials, "var_sharpe_across_trials": var_sharpe_across_trials,
            "selected_winner": best,

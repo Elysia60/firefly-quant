@@ -1,0 +1,27 @@
+# CITATION.cff — 让别人能一键引用本仓库(GitHub 会在仓库页生成「Cite this repository」)
+# 校验: https://github.com/citation-file-format/cffconvert  或  pip install cffconvert && cffconvert --validate
+
+cff-version: 1.2.0
+message: "If you use Firefly in your work, please cite it as below."
+title: "Firefly: an A-share quant research system that grades its own conclusions"
+type: software
+authors:
+  - name: "Elysia60"            # 与提交 7fb1a21「统一作者标识为 Elysia60」一致
+    website: "https://github.com/Elysia60"
+repository-code: "https://github.com/Elysia60/firefly-quant"
+url: "https://github.com/Elysia60/firefly-quant#readme"
+abstract: >
+  A-share quant research system with a public conclusion registry where
+  negative results are first-class citizens; CSCV-PBO, zero-dependency
+  Deflated Sharpe Ratio, regime gating, daily decision brief.
+  Not a profit engine: it did not beat CSI 300 buy-and-hold and says so.
+keywords:
+  - "deflated-sharpe-ratio"
+  - "backtest-overfitting"
+  - "probability-of-backtest-overfitting"
+  - "a-share"
+  - "quantitative-finance"
+  - "preregistration"
+license: CC-BY-NC-SA-4.0          # 必须与 LICENSE 文件一致;换许可证时同步改这里
+version: "0.1.0"
+date-released: "2026-12-14"       # 对应 CHANGELOG 的 2026-12-14 条目;尚未切 GitHub Release

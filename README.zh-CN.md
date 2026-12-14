@@ -11,7 +11,7 @@
 |---|---|
 | License | CC BY-NC-SA 4.0(可用·须署名·禁商用·相同方式共享) |
 | 出处 | [github.com/Elysia60/firefly-quant](https://github.com/Elysia60/firefly-quant)(唯一官方源,防伪见 [PROVENANCE.md](PROVENANCE.md)) |
-| 测试 | **300 单测全绿**(零联网、零依赖、无需数据湖;2026-12-14 在仅安装 pytest 的干净环境实测) |
+| 测试 | **358 单测全绿**(装 `research` 可选组时;零联网、无需数据湖)。只装 pytest 的干净环境实测:292 通过 / 14 跳过 / 51 因缺 numpy·pandas 而失败或无法收集,见下文「依赖,说准」 |
 | 全链路 | **126.6 秒**(doctor→signal→judge→candidates→brief,实弹计时,需本地数据湖) |
 | 数据 | CNEquity TDX 湖 **含退市档案**: **11,709,009 行 / 5838 符号 / 2930 日**(2026-11-23,幸存者偏差闭合)+ akshare(EM 解耦) |
 | 定位 | **风险监控与研究基座,不是盈利策略引擎**。无实盘。不构成投资建议。 |
@@ -38,10 +38,10 @@
 
 ### 判卷升级(2026-11-23):从手工记账到概率
 
-- **CSCV-PBO**(`astock_monitor/cscv_pbo.py`,零依赖):[S15]-[S17] 策略家族 **PBO=0.503**≈纯噪声基线
+- **CSCV-PBO**(`astock_monitor/cscv_pbo.py`,需 numpy,属 `research` 可选组):[S15]-[S17] 策略家族 **PBO=0.503**≈纯噪声基线
   ——"家族内挑最好看的"与随机无异,家族级负面结论获 12870 次精确枚举的概率确认([S22])
 - **SOP 第⑨步**:判卷升级进单因子八步 SOP;预注册阈值 ≤0.2 稳健 / 0.2-0.5 保守读 / >0.5 负面结论可信度上升
-- **最小 Gaussian HMM**(`astock_monitor/hmm_regime.py`,零依赖):[S21] 许可路径工具就绪
+- **最小 Gaussian HMM**(`astock_monitor/hmm_regime.py`,需 numpy,属 `research` 可选组):[S21] 许可路径工具就绪
   (缩放前向-后向+Baum-Welch EM+Viterbi,两态恢复 99%),试验窗口待全量湖定型
 
 ## 12 年走前模拟(2014-2026)
@@ -55,23 +55,26 @@
 
 ## 试验怎么计数,DSR 怎么核对
 
-研究日志里每一次假设检验、每一个策略变体,都会计入对应结论的试验计数(注册表里的"DSR 计数")。这个计数送入 `astock_monitor/dsr.py`——一个零依赖的 PSR / DSR 实现(Bailey & López de Prado 2014)。
+研究日志里每一次假设检验、每一个策略变体,都会计入对应结论的试验计数(注册表里的"DSR 计数")。这个计数送入 `astock_monitor/dsr.py`——一个纯标准库(不用 numpy)的 PSR / DSR 实现(Bailey & López de Prado 2014)。
 
-**三方对拍(2026-12-14)**:同一组输入分别用本模块、skfolio 1.17、oos-lab 0.4.0 计算,五个案例(DSR 落在 0.05–0.97)的最大绝对差为 **2.3e-5**;残差来自偏度/峰度的有偏/无偏估计方式(本模块与论文原文一致,用有偏估计)。复现:`python scripts/verify/verify_dsr_crosscheck.py`(两个参考库是可选的,不是运行时依赖)。
+**四方对拍(2026-12-14)**:同一组输入分别用本模块、skfolio 1.17、oos-lab 0.4.0、以及维护者姊妹项目 csqaq-monitor 里独立写的实现计算;五个案例(DSR 落在 0.07–0.95)对 skfolio/oos-lab 的最大绝对差 **2.4e-5**(残差来自偏度/峰度的有偏/无偏估计方式,本模块用有偏样本矩;与论文作者的参考代码是否一致,未核验),对 csqaq 最差 3.5e-14。复现:`python scripts/verify/verify_dsr_crosscheck.py`(两个参考库是可选的,不是运行时依赖)。
 
 **仍是缺口**:每条注册结论的试验数目前是手工记录的。如果试验数被低估,DSR 就会偏高。下一步是校准研究(已知零假设下的 size / power)。
 
 ## 快速开始
 
-核心包**零运行时依赖**,测试离线可跑、不需要任何行情数据:
+**依赖,说准**(`scripts/check_contract.py` 机器核对,见 [CONSTRAINTS.md](CONSTRAINTS.md)):`pip install` 不拉任何第三方库(`dependencies = []`)。除下面 7 个模块外——CLI、账本、日历、决策简报、DSR——全部纯标准库;这 7 个研究/组合模块(`candidates` `cscv_pbo` `financials` `hmm_regime` `portfolio` `ridge_selector` `rmt_cov`)在模块顶层 import numpy / pandas / scikit-learn,需要 `research` 可选组。测试离线可跑、不需要任何行情数据:
 
 ```bash
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
-pip install -e .                                # 可选:安装 firefly 命令
-python -m pytest tests/ -q                      # 300 测(零联网)
+pip install -e ".[research]"                   # 只装核心: pip install -e .(顺带装 firefly 命令)
+python -m pytest tests/ -q                      # 358 测(零联网;装了 research 组全绿)
+python scripts/check_contract.py                # README 承诺 vs 实际;退出码 0 = 诚实(见 CONSTRAINTS.md)
 python -m astock_monitor.cli doctor             # 11 项自检(含 bars 新鲜度)
 ```
+
+只装 pytest 的干净环境(2026-12-14 新建 venv 实测),358 测里:**292 通过;14 跳过**(按依赖门控,报告为 skipped 而非 passed);**26 个无法收集**,因为所在 4 个测试文件顶层 import numpy/pandas(`test_cscv_pbo` `test_financials` `test_hmm_regime` `test_portfolio`);**25 个运行时失败**,因为测试体内直接用了 pandas/numpy 却没门控(`test_collect` 13、`test_doctor` 6、`test_riskfactors` 6);`check_contract` 自己的集成测试也会失败,但失败得对——它报出的正是这 7 个模块不可导入。这 25 个要不要加门控是待决事项(见 CONSTRAINTS.md)。两种环境下测试都不碰网络。
 
 跑完整日更链路需要本地数据湖,**仓库不含**(体积与再分发原因)。`python -m astock_monitor.cli backfill` 从 CNEquity TDX 源构建;本地路径在 `configs/cnequity.toml`(已 gitignore)。
 
@@ -121,7 +124,7 @@ A 股 specifics 在代码里处理:交易日历与第二信源对拍(2952 天零
 | PBO / CSCV | ✅ | ✅ | ✅ | ✅ | ✅ |
 | A 股约束(T+1/涨跌停/退市档案) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | 每日简报 + 到期自动判卷 | ✅ | — | — | — | — |
-| 运行时依赖 | 零 | — | numpy, scipy | 较多 | — |
+| 运行时依赖 | 零(核心);numpy·pandas·scikit-learn 为 `research` 可选组 | — | numpy, scipy | 较多 | — |
 
 来源:各仓库 README,2026-12-14 阅读。"—"表示未核实或对方未声明,不代表"没有"。
 

@@ -1,6 +1,5 @@
 # 🔥 Firefly (firefly-quant)
 
-[![CI](https://github.com/Elysia60/firefly-quant/actions/workflows/ci.yml/badge.svg)](https://github.com/Elysia60/firefly-quant/actions/workflows/ci.yml)
 [![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-lightgrey.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
 [![Portfolio](https://img.shields.io/badge/portfolio-elysia60.github.io-0a9396)](https://elysia60.github.io/)
@@ -29,9 +28,9 @@ Of the GitHub repositories tagged `backtest-overfitting` that we could find (abo
 
 ### Grading, upgraded from bookkeeping to probability
 
-- **CSCV-PBO** (`astock_monitor/cscv_pbo.py`, zero dependencies): the strategy family [S15]–[S17] has **PBO = 0.503**, close to the pure-noise baseline. "Picking the best-looking member of the family" is indistinguishable from random, confirmed by exact enumeration of 12,870 splits ([S22]).
+- **CSCV-PBO** (`astock_monitor/cscv_pbo.py`, needs numpy — part of the `research` extra): the strategy family [S15]–[S17] has **PBO = 0.503**, close to the pure-noise baseline. "Picking the best-looking member of the family" is indistinguishable from random, confirmed by exact enumeration of 12,870 splits ([S22]).
 - **SOP step 9**: the PBO grade is part of the single-factor research SOP. Pre-registered thresholds: ≤ 0.2 robust / 0.2–0.5 read conservatively / > 0.5 raises confidence in a negative conclusion.
-- **Minimal Gaussian HMM** (`astock_monitor/hmm_regime.py`, zero dependencies): forward-backward with scaling, Baum-Welch EM, Viterbi; two-state recovery 99% on synthetic data. Trial window on the full lake is pending.
+- **Minimal Gaussian HMM** (`astock_monitor/hmm_regime.py`, needs numpy — `research` extra): forward-backward with scaling, Baum-Welch EM, Viterbi; two-state recovery 99% on synthetic data. Trial window on the full lake is pending.
 
 ## The headline result is a negative one
 
@@ -46,23 +45,26 @@ The system did not beat buy-and-hold. The drawdown differs by **42.8 percentage 
 
 ## How trials are counted, and how the DSR is checked
 
-Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). That count feeds `astock_monitor/dsr.py`, a zero-dependency implementation of the Probabilistic Sharpe Ratio and the Deflated Sharpe Ratio (Bailey & López de Prado 2014).
+Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). That count feeds `astock_monitor/dsr.py`, a pure-standard-library implementation (no numpy) of the Probabilistic Sharpe Ratio and the Deflated Sharpe Ratio (Bailey & López de Prado 2014).
 
-**Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17, oos-lab 0.4.0 and an independently written implementation from the maintainer's sibling project (csqaq-monitor). Worst absolute difference across five cases spanning DSR 0.05–0.97 was **2.3e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased form, as in the original paper). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
+**Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17, oos-lab 0.4.0 and an independently written implementation from the maintainer's sibling project (csqaq-monitor). Worst absolute difference across five cases spanning DSR 0.07–0.95 was **2.4e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased sample-moment form; whether it matches the authors' reference code was not verified). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
 
 **Still a gap:** the trial count for each registered conclusion is kept by hand. If trials were under-counted, the DSR is overstated. A calibration study (size / power under known nulls) is the next step.
 
 ## Quick start
 
-The core package has **zero runtime dependencies** and the test suite runs offline without any market data:
+**Dependencies, stated precisely** (machine-checked by `scripts/check_contract.py`, see [CONSTRAINTS.md](CONSTRAINTS.md)): `pip install` pulls in nothing (`dependencies = []`). Everything except the 7 modules named below — the CLI, the store, the calendar, the decision brief, the DSR — is pure standard library. Those 7 research/portfolio modules (`candidates`, `cscv_pbo`, `financials`, `hmm_regime`, `portfolio`, `ridge_selector`, `rmt_cov`) import numpy / pandas / scikit-learn at module level and need the `research` extra.
 
 ```bash
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
-pip install -e .                 # optional: adds the `firefly` command
-python -m pytest tests/ -q       # 300 tests, offline (verified 2026-12-14)
+pip install -e ".[research]"       # core alone: pip install -e .   (adds the `firefly` command)
+python -m pytest tests/ -q         # 358 tests, offline, no market data; all green with the research extra
+python scripts/check_contract.py   # README promises vs reality; exit 0 = honest (see CONSTRAINTS.md)
 python -m astock_monitor.cli doctor
 ```
+
+With **pytest only** (no `research` extra), measured 2026-12-14 in a fresh venv, of 358 tests: **292 pass**; **14 skipped** (dependency-gated, reported as skipped, not passed); **26 cannot be collected** because their 4 test modules import numpy/pandas at module level (`test_cscv_pbo`, `test_financials`, `test_hmm_regime`, `test_portfolio`); **25 fail at run time** because they use pandas/numpy inside test bodies without gating (`test_collect` 13, `test_doctor` 6, `test_riskfactors` 6); and `check_contract`'s own integration test fails for the right reason — it reports that those 7 modules are unimportable. Whether to gate those 25 tests is an open decision (see CONSTRAINTS.md). The suite never touches the network either way.
 
 Running the full daily pipeline needs a local data lake, which is **not included** in the repository (size and redistribution reasons). `python -m astock_monitor.cli backfill` builds it from the CNEquity TDX source; `configs/cnequity.toml` holds the local path and is git-ignored. The end-to-end chain (doctor → signal → judge → candidates → brief) takes **126.6 s** on the maintainer's machine with the lake in place.
 
