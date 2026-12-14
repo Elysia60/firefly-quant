@@ -1,112 +1,117 @@
-# 🔥 萤火 Firefly(firefly-quant)
+# 🔥 Firefly (firefly-quant)
 
-> Maintainer / 作者：**Elysia60**（[@Elysia60](https://github.com/Elysia60)）
+[![CI](https://github.com/Elysia60/firefly-quant/actions/workflows/ci.yml/badge.svg)](https://github.com/Elysia60/firefly-quant/actions/workflows/ci.yml)
+[![License: CC BY-NC-SA 4.0](https://img.shields.io/badge/License-CC_BY--NC--SA_4.0-lightgrey.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.10%2B-blue.svg)](pyproject.toml)
+[![Portfolio](https://img.shields.io/badge/portfolio-elysia60.github.io-0a9396)](https://elysia60.github.io/)
 
-> 在线作品页：**[https://elysia60.github.io/](https://elysia60.github.io/)**
+**An A-share quant research system that grades its own conclusions.**
 
+Most backtest tools report the strategy that won. Firefly publishes a **conclusion registry** where negative results are first-class citizens: every claim carries an ID, a counter-argument, the observation that would overturn it, and a trial count. Then the system re-judges its own past signals when they expire.
 
-> **A-share quant research system that grades its own conclusions.**
-> 一套会给自己判卷的 A 股量化研究系统:2902 个信号日 / 结论注册表(含反方陈述+负面入册) / 跨市场共振 / 全链路 126 秒。
+> **What this is not.** Firefly is a research and risk-monitoring base, not a profit engine. It has **no live trading**, and its 12-year walk-forward simulation **underperformed buy-and-hold on return** (see below). It does not constitute investment advice. Data are shown with the date they were measured.
 
-| | |
-|---|---|
-| License | CC BY-NC-SA 4.0(可用·须署名·禁商用·相同方式共享) |
-| 出处 | [github.com/Elysia60/firefly-quant](https://github.com/Elysia60/firefly-quant)(唯一官方源,防伪见 [PROVENANCE.md](PROVENANCE.md)) |
-| 测试 | **285 单测全绿**(零联网可复现) |
-| 全链路 | **126.6 秒**(doctor→signal→judge→candidates→brief,实弹计时) |
-| 数据 | CNEquity TDX 湖 **含退市档案**: **11,709,009 行 / 5838 符号 / 2930 日**(2026-11-23,幸存者偏差闭合)+ akshare(EM 解耦) |
-| 定位 | **风险监控与研究基座,不是盈利策略引擎**。不构成投资建议。 |
+[中文说明](README.zh-CN.md)
 
-## 为什么不同：结论注册表
-
-大多数回测只报告成功的策略。萤火**把失败的和成功的放在一起公开**——每条结论带编号、反方陈述、推翻观测和 DSR 试验计数。
+## Why it is different: a public conclusion registry
 
 ```text
-已证明(正)     ██░░░░░░░░  若干   avoid_watch 携带真实相对弱势信息(p=0.001,三重复现)
-已证明(负)     ████░░░░░░  若干   日频开关不优于买入持有(鞭打成本支配)
-候选(边缘)     ██░░░░░░░░  若干   LGBM 组合 IC +0.058(NW t=1.96)/月末效应(p=0.058)
-反方陈述       ███░░░░░░░  若干   每条附最可能错因+推翻观测
-DSR 记账       ██████████  累计   每次试错被真实统计
+Proven (positive)   ███████     7   e.g. [S1] avoid_watch carries real relative-weakness info (p=0.001, replicated 3x)
+Proven (negative)   ████        4   e.g. [S2] a daily on/off switch does not beat buy-and-hold (whipsaw costs dominate)
+Candidate (edge)    ███         3   e.g. [S3] month-end effect after Bonferroni (p=0.058)
+Directional         ██          2   e.g. [S8] avoid = crash detector (5/5 early flags in the 2015 crash segment)
+Descriptive         █           1   [S16] regime gating behaves like insurance
 ```
 
-**查证：结论注册表在量化领域公开实践中不存在。** 这不是更好的回测——是一种不同的做研究的方式。
+Counts above are taken from the registry table in this README (13 entries, 2026-12-14). The full registry, with counter-arguments and overturning observations for every entry, is in [METHODS.md](METHODS.md).
 
-### 判卷升级(2026-11-23):从手工记账到概率
+Of the GitHub repositories tagged `backtest-overfitting` that we could find (about 25 as of 2026-12-14), several provide Deflated Sharpe, PBO or hypothesis ledgers. None we found combines (a) a public registry that keeps negative results, (b) A-share-specific constraints in the data and matching layers (T+1, limit-up/limit-down, delisted-stock archives), and (c) an automatic re-judging of expired signals. If you know of one, please open an issue; we will cite it here.
 
-- **CSCV-PBO**(`astock_monitor/cscv_pbo.py`,零依赖):[S15]-[S17] 策略家族 **PBO=0.503**≈纯噪声基线
-  ——"家族内挑最好看的"与随机无异,家族级负面结论获 12870 次精确枚举的概率确认([S22])
-- **SOP 第⑨步**:判卷升级进单因子八步 SOP;预注册阈值 ≤0.2 稳健 / 0.2-0.5 保守读 / >0.5 负面结论可信度上升
-- **最小 Gaussian HMM**(`astock_monitor/hmm_regime.py`,零依赖):[S21] 许可路径工具就绪
-  (缩放前向-后向+Baum-Welch EM+Viterbi,两态恢复 99%),试验窗口待全量湖定型
+### Grading, upgraded from bookkeeping to probability
 
-## 12 年走前模拟(2014-2026)
+- **CSCV-PBO** (`astock_monitor/cscv_pbo.py`, zero dependencies): the strategy family [S15]–[S17] has **PBO = 0.503**, close to the pure-noise baseline. "Picking the best-looking member of the family" is indistinguishable from random, confirmed by exact enumeration of 12,870 splits ([S22]).
+- **SOP step 9**: the PBO grade is part of the single-factor research SOP. Pre-registered thresholds: ≤ 0.2 robust / 0.2–0.5 read conservatively / > 0.5 raises confidence in a negative conclusion.
+- **Minimal Gaussian HMM** (`astock_monitor/hmm_regime.py`, zero dependencies): forward-backward with scaling, Baum-Welch EM, Viterbi; two-state recovery 99% on synthetic data. Trial window on the full lake is pending.
 
-| | 萤火跟单 | 沪深300 买入持有 |
+## The headline result is a negative one
+
+12-year walk-forward simulation, 2014–2026:
+
+| | Firefly (follow signals) | CSI 300 buy-and-hold |
 |---|---|---|
-| 年化收益 | -1.1% | +4.3% |
-| **最大回撤** | **-28.8%** | **-71.6%** |
+| Annualised return | **−1.1%** | +4.3% |
+| Max drawdown | **−28.8%** | −71.6% |
 
-系统没有跑赢买入持有。但回撤差了 **42.8 个百分点**——每一次 avoid_watch 都提前发出了信号。这不是"帮你暴富"的系统，是"帮你活下来"的系统。
+The system did not beat buy-and-hold. The drawdown differs by **42.8 percentage points**. We publish both numbers because the registry rule applies to the project itself.
 
-## 快速开始
+## How trials are counted, and what is not done yet
+
+Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). **Honest gap:** today this count is bookkeeping; the Deflated Sharpe Ratio probability itself is not yet computed from the trial set. A three-way cross-check (two independent libraries plus a from-paper implementation) is on the roadmap and will be reported here with its tolerance.
+
+## Quick start
+
+The core package has **zero runtime dependencies** and the test suite runs offline without any market data:
 
 ```bash
-python -m pytest tests/ -q                    # 270 测(零联网)
-python -m astock_monitor.cli doctor           # 11 项自检(含 bars 新鲜度)
-python -m astock_monitor.cli decision-brief   # 每日决策简报
-python scripts/proof_run.py                   # 全链路证明(126s)
-python scripts/paper_sim.py                   # 12 年走前模拟
-python scripts/registry_html.py               # 结论注册表 HTML
+git clone https://github.com/Elysia60/firefly-quant.git
+cd firefly-quant
+pip install -e .                 # optional: adds the `firefly` command
+python -m pytest tests/ -q       # 286 tests, offline (verified 2026-12-14)
+python -m astock_monitor.cli doctor
 ```
 
-## 决策链
+Running the full daily pipeline needs a local data lake, which is **not included** in the repository (size and redistribution reasons). `python -m astock_monitor.cli backfill` builds it from the CNEquity TDX source; `configs/cnequity.toml` holds the local path and is git-ignored. The end-to-end chain (doctor → signal → judge → candidates → brief) takes **126.6 s** on the maintainer's machine with the lake in place.
 
+## Decision chain
+
+```text
+collect-daily → signal (v3, leak-free: decisions use data up to yesterday only)
+  → regime (three votes, two needed) → forecast-judge (T+5 / T+20 trading-day windows)
+  → candidates (LightGBM, 5 seeds) → position (smallest of three constraints)
+  → circuit-breaker (can only lower exposure) → decision-brief → morning-screen
 ```
-collect-daily → signal(v3 防泄漏) → regime(三票二) → forecast-judge(到期判卷)
-    → candidates(LGBM 5种子) → position(三选最小) → circuit-breaker(只降不升)
-    → decision-brief(每日简报) → morning_screen(跨市场共振)
-```
 
-## 注册结论一览
+A-share specifics handled in code: a trading calendar cross-checked against a second source (2,952 days, zero disagreement), a limit-up/limit-down validation layer with decimal rounding to the cent (15 tests), and a data lake that **includes delisted stocks** to close survivorship bias (11,709,009 rows / 5,838 symbols / 2,930 days as of 2026-11-23).
 
-| 编号 | 结论 | 状态 |
+## Registered conclusions (summary)
+
+| ID | Conclusion | Status |
 |---|---|---|
-| [S1] | avoid_watch 携带真实相对弱势信息(p=0.001,三重复现,限 neutral/bear 庭) | 已证明 |
-| [S2] | 日频开关不优于买入持有(鞭打成本支配) | 已证明(负面) |
-| [S3] | 月末效应候选(Bonferroni 后 0.058) | 候选(边缘) |
-| [S4] | meta-labeling V0 无判别力 | 已证明(负面) |
-| [S7] | LightGBM 13 因子组合 IC +0.056(NW t=2.12 过线) | 候选(边缘) |
-| [S8] | avoid = 崩溃检测器(2015 崩盘段 5/5 提前标记) | 方向性发现 |
-| [S9] | ERP 分位决定 avoid 可靠性(ERP<50% 时信) | 已证明(交互) |
-| [S12] | avoid 前导 regime 转 bear 23~30 天(5/5) | 方向性发现 |
-| [S13] | 两融 30 日斜率是市场方向前导 | 已证明(描述性) |
-| [S15] | TopK 全调仓不可收割(带内保留=守恒) | 已证明(负面,终审) |
-| [S16] | regime 门控=保险(B≥A,保险读法) | 描述性 |
-| [S17] | 波动叠加在 20 日粒度无效 | 已证明(负面) |
-| [S18] | 两融斜率加速度(非重叠 t=2.398 过线) | 候选注册 |
+| [S1] | `avoid_watch` carries real relative-weakness information (p=0.001, 3x replication; neutral/bear regimes) | Proven |
+| [S2] | A daily on/off switch does not beat buy-and-hold (whipsaw costs dominate) | Proven (negative) |
+| [S3] | Month-end effect candidate (0.058 after Bonferroni) | Candidate (edge) |
+| [S4] | meta-labeling V0 has no discriminative power | Proven (negative) |
+| [S7] | LightGBM 13-factor composite IC +0.056 (Newey-West t=2.12) | Candidate (edge) |
+| [S8] | `avoid` acts as a crash detector (5/5 flagged early in 2015) | Directional |
+| [S9] | ERP percentile conditions `avoid` reliability (trust when ERP < 50%) | Proven (interaction) |
+| [S12] | `avoid` leads regime flips to bear by 23–30 days (5/5) | Directional |
+| [S13] | 30-day margin-financing slope leads market direction | Proven (descriptive) |
+| [S15] | TopK full rebalancing is not harvestable (in-band retention = conservation) | Proven (negative) |
+| [S16] | Regime gating behaves like insurance (B ≥ A) | Descriptive |
+| [S17] | Volatility overlay is ineffective at a 20-day granularity | Proven (negative) |
+| [S18] | Margin-financing slope acceleration (non-overlapping t=2.398) | Candidate |
 
-完整注册表见 [METHODS.md](METHODS.md) §3d——**每条含反方陈述+推翻观测+DSR 计数**。
+## How it compares in its niche
 
-## 对标
+| | Firefly | Tokio-ai | oos-lab | cpz-quant | quant-research-os |
+|---|---|---|---|---|---|
+| Public registry keeping negative results | ✅ | — | — | — | ✅ (append-only hypotheses) |
+| DSR / PSR | trial count only ⚠️ | ✅ | ✅ | ✅ | ✅ |
+| PBO / CSCV | ✅ | ✅ | ✅ | ✅ | ✅ |
+| A-share constraints (T+1, limits, delisted archive) | ✅ | ❌ | ❌ | ❌ | ❌ |
+| Daily decision brief + self re-judging | ✅ | — | — | — | — |
+| Runtime dependencies | zero | — | numpy, scipy | many | — |
 
-| | 萤火 | [TradingAgents](https://github.com/TauricResearch/TradingAgents) | [Vibe-Trading](https://github.com/HKUDS/Vibe-Trading) |
-|---|---|---|---|
-| 结论注册表+负面入册 | ✅ | ❌ | ❌ |
-| 判卷自动化(T+5/T+20) | ✅ | ❌ | ❌ |
-| 防泄漏三件套 | ✅ | 未提 | 未提 |
-| 熔断状态机 | ✅ | ❌ | ❌ |
-| regime 门控 | ✅ | ❌ | ❌ |
-| 仓位三选最小 | ✅ | ❌ | ❌ |
-| 12 年回测 | ✅ | 短期 | ? |
-| 零依赖单机 | ✅ | 需 OpenAI API | 较重 |
+Sources: each repository's README, read on 2026-12-14. "—" means not checked or not advertised, not "absent".
 
-完整对标见 [对标报告](../对标报告-萤火vsTradingAgentsvsVibeTrading-2026-11-23.md)。
+## Who built this, and how
 
-## 生态
+Firefly is maintained by a **marketing graduate who is not a programmer**, with AI coding assistants doing the implementation under a written discipline: every bug fix ships with a test, numbers are defined once in `METHODS.md`, and any claim without a reproducible check is not written down. [PROJECT_BOOK.md](PROJECT_BOOK.md) is the complete project record; [PROVENANCE.md](PROVENANCE.md) lists the official source.
 
-萤火不是孤岛——它与以下系统协同:
-- **cs(csqaq-monitor)**: CS2 饰品市场监控 + 周期状态向量 + 买点触发器
-- **晨屏**: 跨生态单页总览(两市场动作+共振判断+守护链)
-- **看门狗 v4.1**: 11 项健康检查(计划任务/账本锚/内存守门/磁盘/巩固新鲜度)
-- **记忆防线 v2**: 账本外置+异地锚+audit 留痕(记忆投毒防线)
-- **双层人格探针**: 行为+表征(Anthropic Persona Vectors 适配),分歧分辨假警
+## License
+
+CC BY-NC-SA 4.0: use and adapt with attribution, non-commercial, share alike. See [LICENSE](LICENSE) and [NOTICE](NOTICE).
+
+## Related
+
+The companion project [csqaq-monitor](https://github.com/Elysia60/csqaq-monitor) applies the same data and grading discipline to the CS2 skin market.

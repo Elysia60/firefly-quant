@@ -19,3 +19,8 @@ backups/
 configs/cnequity.toml
 docs/pending-verify-*.md
 results/*.old
+
+# packaging artifacts (pyproject added 2026-12-14)
+*.egg-info/
+build/
+dist/

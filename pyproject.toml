@@ -1,0 +1,32 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "firefly-quant"
+version = "0.1.0"
+description = "Firefly: an A-share quant research system that grades its own conclusions (public conclusion registry, CSCV-PBO, regime gating, daily decision brief). Not a profit engine."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "CC-BY-NC-SA-4.0" }
+authors = [{ name = "Elysia60" }]
+keywords = [
+  "backtest-overfitting", "deflated-sharpe-ratio", "pbo", "cscv",
+  "a-share", "quantitative-finance", "reproducible-research", "regime-switching",
+]
+classifiers = [
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3.10",
+  "Programming Language :: Python :: 3.12",
+  "Programming Language :: Python :: 3.13",
+  "Operating System :: OS Independent",
+  "Intended Audience :: Financial and Insurance Industry",
+  "Intended Audience :: Science/Research",
+]
+dependencies = []
+
+[project.scripts]
+firefly = "astock_monitor.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["astock_monitor*"]
