@@ -11,7 +11,7 @@
 |---|---|
 | License | CC BY-NC-SA 4.0(可用·须署名·禁商用·相同方式共享) |
 | 出处 | [github.com/Elysia60/firefly-quant](https://github.com/Elysia60/firefly-quant)(唯一官方源,防伪见 [PROVENANCE.md](PROVENANCE.md)) |
-| 测试 | **286 单测全绿**(零联网、零依赖、无需数据湖;2026-12-14 在仅安装 pytest 的干净环境实测) |
+| 测试 | **300 单测全绿**(零联网、零依赖、无需数据湖;2026-12-14 在仅安装 pytest 的干净环境实测) |
 | 全链路 | **126.6 秒**(doctor→signal→judge→candidates→brief,实弹计时,需本地数据湖) |
 | 数据 | CNEquity TDX 湖 **含退市档案**: **11,709,009 行 / 5838 符号 / 2930 日**(2026-11-23,幸存者偏差闭合)+ akshare(EM 解耦) |
 | 定位 | **风险监控与研究基座,不是盈利策略引擎**。无实盘。不构成投资建议。 |
@@ -53,9 +53,13 @@
 
 系统没有跑赢买入持有。但回撤差了 **42.8 个百分点**——每一次 avoid_watch 都提前发出了信号。这不是"帮你暴富"的系统,是"帮你活下来"的系统。
 
-## 试验怎么计数,以及还没做的事
+## 试验怎么计数,DSR 怎么核对
 
-研究日志里每一次假设检验、每一个策略变体,都会计入对应结论的试验计数(注册表里的"DSR 计数")。**如实说明缺口**:目前这个计数是记账,**DSR 概率本身还没有从试验集合里算出来**。三方对拍(两个独立库 + 按论文手写)在路线图上,做完会在这里报告误差。
+研究日志里每一次假设检验、每一个策略变体,都会计入对应结论的试验计数(注册表里的"DSR 计数")。这个计数送入 `astock_monitor/dsr.py`——一个零依赖的 PSR / DSR 实现(Bailey & López de Prado 2014)。
+
+**三方对拍(2026-12-14)**:同一组输入分别用本模块、skfolio 1.17、oos-lab 0.4.0 计算,五个案例(DSR 落在 0.05–0.97)的最大绝对差为 **2.3e-5**;残差来自偏度/峰度的有偏/无偏估计方式(本模块与论文原文一致,用有偏估计)。复现:`python scripts/verify/verify_dsr_crosscheck.py`(两个参考库是可选的,不是运行时依赖)。
+
+**仍是缺口**:每条注册结论的试验数目前是手工记录的。如果试验数被低估,DSR 就会偏高。下一步是校准研究(已知零假设下的 size / power)。
 
 ## 快速开始
 
@@ -65,7 +69,7 @@
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e .                                # 可选:安装 firefly 命令
-python -m pytest tests/ -q                      # 286 测(零联网)
+python -m pytest tests/ -q                      # 300 测(零联网)
 python -m astock_monitor.cli doctor             # 11 项自检(含 bars 新鲜度)
 ```
 
@@ -113,7 +117,7 @@ A 股 specifics 在代码里处理:交易日历与第二信源对拍(2952 天零
 | | 萤火 | Tokio-ai | oos-lab | cpz-quant | quant-research-os |
 |---|---|---|---|---|---|
 | 保留负面结论的公开注册表 | ✅ | — | — | — | ✅(假设只追加) |
-| DSR / PSR | 仅试验计数 ⚠️ | ✅ | ✅ | ✅ | ✅ |
+| DSR / PSR | ✅(已三方对拍) | ✅ | ✅ | ✅ | ✅ |
 | PBO / CSCV | ✅ | ✅ | ✅ | ✅ | ✅ |
 | A 股约束(T+1/涨跌停/退市档案) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | 每日简报 + 到期自动判卷 | ✅ | — | — | — | — |

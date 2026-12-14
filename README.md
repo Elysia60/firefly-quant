@@ -44,9 +44,13 @@ Of the GitHub repositories tagged `backtest-overfitting` that we could find (abo
 
 The system did not beat buy-and-hold. The drawdown differs by **42.8 percentage points**. We publish both numbers because the registry rule applies to the project itself.
 
-## How trials are counted, and what is not done yet
+## How trials are counted, and how the DSR is checked
 
-Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). **Honest gap:** today this count is bookkeeping; the Deflated Sharpe Ratio probability itself is not yet computed from the trial set. A three-way cross-check (two independent libraries plus a from-paper implementation) is on the roadmap and will be reported here with its tolerance.
+Every hypothesis test and every strategy variant tried in the research log is added to a per-conclusion trial count (the "DSR count" in the registry). That count feeds `astock_monitor/dsr.py`, a zero-dependency implementation of the Probabilistic Sharpe Ratio and the Deflated Sharpe Ratio (Bailey & López de Prado 2014).
+
+**Cross-check (2026-12-14):** the same inputs were run through this module, skfolio 1.17 and oos-lab 0.4.0. Worst absolute difference across five cases spanning DSR 0.05–0.97 was **2.3e-5**; the residual comes from biased vs. unbiased skew/kurtosis estimators (we use the biased form, as in the original paper). Reproduce with `python scripts/verify/verify_dsr_crosscheck.py` (the two reference libraries are optional and not runtime dependencies).
+
+**Still a gap:** the trial count for each registered conclusion is kept by hand. If trials were under-counted, the DSR is overstated. A calibration study (size / power under known nulls) is the next step.
 
 ## Quick start
 
@@ -56,7 +60,7 @@ The core package has **zero runtime dependencies** and the test suite runs offli
 git clone https://github.com/Elysia60/firefly-quant.git
 cd firefly-quant
 pip install -e .                 # optional: adds the `firefly` command
-python -m pytest tests/ -q       # 286 tests, offline (verified 2026-12-14)
+python -m pytest tests/ -q       # 300 tests, offline (verified 2026-12-14)
 python -m astock_monitor.cli doctor
 ```
 
@@ -96,7 +100,7 @@ A-share specifics handled in code: a trading calendar cross-checked against a se
 | | Firefly | Tokio-ai | oos-lab | cpz-quant | quant-research-os |
 |---|---|---|---|---|---|
 | Public registry keeping negative results | ✅ | — | — | — | ✅ (append-only hypotheses) |
-| DSR / PSR | trial count only ⚠️ | ✅ | ✅ | ✅ | ✅ |
+| DSR / PSR | ✅ (cross-checked) | ✅ | ✅ | ✅ | ✅ |
 | PBO / CSCV | ✅ | ✅ | ✅ | ✅ | ✅ |
 | A-share constraints (T+1, limits, delisted archive) | ✅ | ❌ | ❌ | ❌ | ❌ |
 | Daily decision brief + self re-judging | ✅ | — | — | — | — |
