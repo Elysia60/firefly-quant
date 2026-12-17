@@ -59,6 +59,11 @@ call :step decision-brief >> "%LOG%" 2>&1
 if errorlevel 1 echo [%DATE% %TIME%] WARN decision-brief failed >> "%LOG%"
 call :py scripts\build_dashboard.py >> "%LOG%" 2>&1
 if errorlevel 1 goto fail
+rem 2026-12-18: auto-commit daily decision brief (adopt csqaq auto-trail discipline).
+rem Only commits the generated brief directory; code commits stay manual.
+git add -- results\decision_brief >> "%LOG%" 2>&1
+git diff --cached --quiet
+if errorlevel 1 git commit -m "data: daily decision brief (auto trail)" >> "%LOG%" 2>&1
 if "%COLLECT_FAIL%"=="1" goto partial
 echo [%DATE% %TIME%] DONE rc=0 >> "%LOG%"
 exit /b 0

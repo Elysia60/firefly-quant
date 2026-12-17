@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "firefly-quant"
-version = "0.1.0"
+version = "0.3.0"
 description = "Firefly: an A-share quant research system that grades its own conclusions (public conclusion registry, CSCV-PBO, regime gating, daily decision brief). Not a profit engine."
 readme = "README.md"
 requires-python = ">=3.10"

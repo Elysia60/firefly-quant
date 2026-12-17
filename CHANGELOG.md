@@ -3,6 +3,16 @@
 本文件记录对使用者可见的变更。格式参照 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/),
 版本号参照语义化版本。**只写发生过的事,每条能对应到提交。**
 
+## [0.3.0] - 2026-12-18
+
+### Changed — 发布与交付链（制作过程加固）
+
+- 版本统一为 `0.3.0`；在 HEAD 刷新 `PROVENANCE.md`（全部跟踪文件逐字节 SHA256），打新 tag `v0.3.0-firefly`；修复旧 tag `v0.2.0-firefly`(11-14) 落后 90 个提交、旧清单 18 文件不符、`pyproject` 仍 0.1.0 的漂移。
+- 11-30→12-17 的 18 份 `results/decision_brief` 纳入版本库；`run_daily.bat` 增加每日 brief 自动 commit（借 csqaq-monitor 的 auto trail 纪律）。
+- 验证基线：`pytest -q` 377 passed；`check_contract.py`（含 C4）；`provenance_check.py` 全通过。
+- 修复 `provenance_check.py` 用 `git ls-files` 普通输出导致 7 个中文路径（`docs/research/R1–R7`）被 C 风格引号吞掉、未入清单：改用 `git ls-files -z` 后清单覆盖 201 个跟踪文件（除 PROVENANCE 自身）。
+- 仍未做：CI workflow 仍在 `ci-local`（token 缺 `workflow` scope）；License / 第二价格源 / FDR 接入仍待决策。
+
 ## [Unreleased]
 
 ### Added — 2026-12-14

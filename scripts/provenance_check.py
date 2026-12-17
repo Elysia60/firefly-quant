@@ -18,10 +18,11 @@ END = "--> /MANIFEST"
 
 
 def tracked_files():
-    out = subprocess.run(["git", "ls-files"], cwd=REPO, capture_output=True,
-                         text=True, encoding="utf-8").stdout
-    return [Path(REPO / line.strip()) for line in out.splitlines()
-            if line.strip() and "PROVENANCE.md" not in line]
+    # -z: avoid git's C-style quoting of non-ASCII paths (7 Chinese docs were
+    # silently omitted from the manifest before 2026-12-18).
+    out = subprocess.run(["git", "ls-files", "-z"], cwd=REPO, capture_output=True)
+    names = [n for n in out.stdout.decode("utf-8").split("\0") if n]
+    return [Path(REPO / n) for n in names if "PROVENANCE.md" not in n]
 
 
 def sha256(p: Path) -> str:
